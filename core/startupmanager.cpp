@@ -25,12 +25,12 @@
 
 namespace {
 
-constexpr wchar_t kStartupTaskId[] = L"ScreenTimeStartupTask";
+constexpr wchar_t kStartupTaskId[] = L"ScreenTimeStartupTask";// 自启动任务的"身份证号"
 
-const QString kHelperFlag = QStringLiteral("--winrt-helper");
-constexpr DWORD kHelperTimeoutMs = 5000;
-constexpr DWORD kHelperTimeoutExit = 0xFFFFFFFFu;
-
+const QString kHelperFlag = QStringLiteral("--winrt-helper");   //子进程参数
+constexpr DWORD kHelperTimeoutMs = 5000;                        //子进程等待超时时间，单位为毫秒
+constexpr DWORD kHelperTimeoutExit = 0xFFFFFFFFu;               //子进程超时退出码
+//子进程退出码定义：
 constexpr int kHelperOk = 0;
 constexpr int kHelperError = 1;
 constexpr int kHelperEnabled = 10;
@@ -39,38 +39,38 @@ constexpr int kHelperDisabledByUser = 12;
 constexpr int kHelperDisabledByPolicy = 13;
 
 bool isPackaged()
-{
+{   //区分是否是MSIX打包的应用程序，MSIX打包的应用程序会有一个PackageFullName
     UINT32 length = 0;
     return GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
 }
-
+//exe版本开机自启动注册表写入
 QSettings runKey()
 {
     return QSettings(
         QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-        QSettings::NativeFormat);
+        QSettings::NativeFormat);//HKEY_CURRENT_USER = 只对当前用户生效（不用管理员权限）
 }
-
+//启动winrt子进程，完成开机自启动的查询、启用、禁用操作
 bool runHelperProcess(const QString &operation, DWORD *exitCode)
-{
+{   //获取当前应用程序的路径，并构造命令行参数，启动子进程执行操作
     const QString exePath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
     const QString commandLine =
         QStringLiteral("\"%1\" %2 %3").arg(exePath, kHelperFlag, operation);
     std::wstring command = commandLine.toStdWString();
 
-    STARTUPINFOW startupInfo;
+    STARTUPINFOW startupInfo;//启动参数结构体
     ZeroMemory(&startupInfo, sizeof(startupInfo));
     startupInfo.cb = sizeof(startupInfo);
 
     PROCESS_INFORMATION processInfo;
     ZeroMemory(&processInfo, sizeof(processInfo));
-
+    //再启动一个自己，带 CREATE_NO_WINDOW（不弹黑窗口）
     LPWSTR commandLineBuffer = command.empty() ? nullptr : &command[0];
     if (!CreateProcessW(nullptr, commandLineBuffer, nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                         nullptr, nullptr, &startupInfo, &processInfo)) {
         return false;
     }
-
+    //最多等待5秒钟，获取子进程的退出码，如果超时则强制终止子进程
     DWORD code = kHelperTimeoutExit;
     if (WaitForSingleObject(processInfo.hProcess, kHelperTimeoutMs) == WAIT_OBJECT_0) {
         GetExitCodeProcess(processInfo.hProcess, &code);
@@ -88,9 +88,11 @@ bool runHelperProcess(const QString &operation, DWORD *exitCode)
 // inspected through WinRT in the main Qt process. Infer it from the parent
 // process instead: interactive launches come from Explorer/Start Menu/terminals,
 // while StartupTask is launched by a system service such as sihost or svchost.
+//MSIX 自启动没有命令行标记，倒推看（父进程）是谁
 DWORD parentProcessId()
 {
     const DWORD self = GetCurrentProcessId();
+    // 枚举系统里所有进程，找到"我自己的记录"，读出我的父进程 ID
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) {
         return 0;
@@ -127,7 +129,7 @@ QString processImageName(DWORD pid)
         name = QString::fromWCharArray(buffer);
         const int slash = name.lastIndexOf(QLatin1Char('\\'));
         if (slash >= 0) {
-            name = name.mid(slash + 1);
+            name = name.mid(slash + 1);//找最后的文件名
         }
         name = name.toLower();
     }
@@ -137,6 +139,8 @@ QString processImageName(DWORD pid)
 
 bool parentLooksLikeUserLaunch()
 {
+    //如果父进程是 explorer.exe、cmd.exe 这些 → 说明是用户手动点的（双击、开始菜单、终端启动）
+    //如果父进程是 sihost.exe、svchost.exe 这类系统服务 → 说明是系统开机时自动拉起的
     const DWORD parent = parentProcessId();
     if (!parent) {
         return false;
@@ -165,7 +169,7 @@ bool parentLooksLikeUserLaunch()
 bool StartupManager::isAutoStartEnabled()
 {
 #ifdef Q_OS_WIN
-    if (isPackaged()) {
+    if (isPackaged()) {//MSIX版本
         DWORD code = kHelperTimeoutExit;
         if (runHelperProcess(QStringLiteral("query"), &code)) {
             if (code == kHelperEnabled) {
@@ -190,15 +194,16 @@ bool StartupManager::isAutoStartEnabled()
 bool StartupManager::setAutoStartEnabled(bool enabled)
 {
 #ifdef Q_OS_WIN
+    //MSIX版本开机自启动由WinRT子进程处理，exe版本开机自启动由注册表处理
     if (isPackaged()) {
         DWORD code = kHelperTimeoutExit;
         if (!runHelperProcess(enabled ? QStringLiteral("enable") : QStringLiteral("disable"),
                               &code)) {
             return false;
         }
-        return code == kHelperOk;
+        return code == kHelperOk;// 退出码 0 才算成功
     }
-
+    //exe版本开机自启动注册表写入
     QSettings key = runKey();
     if (enabled) {
         const QString appPath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
@@ -207,7 +212,7 @@ bool StartupManager::setAutoStartEnabled(bool enabled)
     } else {
         key.remove(QStringLiteral("ScreenTime"));
     }
-    key.sync();
+    key.sync(); //立即写磁盘
     return key.status() == QSettings::NoError;
 #else
     Q_UNUSED(enabled);
@@ -236,11 +241,11 @@ int StartupManager::runWinRtHelper(const QString &operation)
 #ifdef Q_OS_WIN
 #ifdef SCREENTIME_USE_CPPWINRT
     try {
-        winrt::init_apartment(winrt::apartment_type::multi_threaded);
-        using winrt::Windows::ApplicationModel::StartupTask;
-        using winrt::Windows::ApplicationModel::StartupTaskState;
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);//初始化WinRT运行时环境，设置为多线程模式
+        using winrt::Windows::ApplicationModel::StartupTask;        //使用WinRT API中的StartupTask类来管理开机自启动任务
+        using winrt::Windows::ApplicationModel::StartupTaskState;   //使用WinRT API中的StartupTaskState枚举来表示开机自启动任务的状态
 
-        const auto task = StartupTask::GetAsync(kStartupTaskId).get();
+        const auto task = StartupTask::GetAsync(kStartupTaskId).get();//获取指定ID的开机自启动任务对象
         if (!task) {
             return kHelperError;
         }
@@ -262,11 +267,11 @@ int StartupManager::runWinRtHelper(const QString &operation)
         if (operation == QStringLiteral("enable")) {
             const StartupTaskState state = task.State();
             if (state == StartupTaskState::Enabled || state == StartupTaskState::EnabledByPolicy) {
-                return kHelperOk;
+                return kHelperOk;//已经启用
             }
             if (state == StartupTaskState::DisabledByUser ||
                 state == StartupTaskState::DisabledByPolicy) {
-                return kHelperError;
+                return kHelperError;//用户或策略禁用，无法启用
             }
             const StartupTaskState result = task.RequestEnableAsync().get();
             return (result == StartupTaskState::Enabled ||

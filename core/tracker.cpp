@@ -12,8 +12,8 @@ Tracker::Tracker(Database *database, QObject *parent)
     : QObject(parent)
     , m_database(database)
 {
-    m_tickTimer.setInterval(5000);
-    connect(&m_tickTimer, &QTimer::timeout, this, &Tracker::onTick);
+    m_tickTimer.setInterval(5000);//设置定时器的间隔为5秒
+    connect(&m_tickTimer, &QTimer::timeout, this, &Tracker::onTick);//时间器超时信号连接到onTick槽函数，开始跟踪活动窗口的应用程序和标题
 }
 
 void Tracker::start()
@@ -87,7 +87,7 @@ QString Tracker::currentAppName() const
     }
 
     // 拿不到路径，用窗口标题作为应用名
-#ifdef Q_OS_WIN
+#ifdef Q_OS_WIN//windows系统下，获取当前活动窗口的句柄
     HWND hwnd = GetForegroundWindow();
     if (!hwnd) return QStringLiteral("UnknownApp");
 

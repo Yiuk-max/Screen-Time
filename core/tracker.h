@@ -17,7 +17,7 @@ public:
     void stop();
 
 private slots:
-    void onTick();
+    void onTick();//每5秒钟触发一次，检查当前活动窗口的应用程序和标题，并更新使用记录
 
 private:
     void flushToDatabase();

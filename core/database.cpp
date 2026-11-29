@@ -1,63 +1,64 @@
 #include "database.h"
 
 #include <QDate>
-#include <QDateTime>
 #include <QDebug>
 #include <QDir>
-#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
-#include <QVariant>
-#include <algorithm>
 
 namespace {
 
-struct DbCandidate {
-    QString path;
-    qint64 totalSeconds = 0;
-    int recordCount = 0;
-};
+constexpr auto kConnectionName = "screentime_main";
 
-QString canonicalDataDirectory()
+// 当前数据库目录：%LOCALAPPDATA%/ScreenTime
+QString dataDirectory()
 {
-    const QString roaming = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    return QDir(roaming).absoluteFilePath(QStringLiteral("ScreenTime"));
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    return QDir(base).absoluteFilePath(QStringLiteral("ScreenTime"));
 }
 
-QString canonicalDatabasePath()
+// 当前数据库文件：%LOCALAPPDATA%/ScreenTime/screen_time.db
+QString databasePath()
 {
-    return QDir(canonicalDataDirectory()).absoluteFilePath(QStringLiteral("screen_time.db"));
+    return QDir(dataDirectory()).absoluteFilePath(QStringLiteral("screen_time.db"));
 }
 
-bool isDatabaseFileName(const QString &fileName)
+// 1.0 版本的数据库目录：%APPDATA%/ScreenTime/ScreenTime
+QString legacyDatabasePath()
 {
-    return fileName.startsWith(QStringLiteral("screen_time"))
-        && fileName.contains(QStringLiteral(".db"));
+    const QString legacyDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return QDir(legacyDir).absoluteFilePath(QStringLiteral("screen_time.db"));
 }
 
-QStringList discoverDatabasePaths()
+// 只在目标库不存在（或为空）时，把 1.0 的旧库搬过来一次。
+// 迁移后把旧文件改名，之后启动不会再扫描或复制。
+void migrateLegacyDatabaseOnce(const QString &targetPath)
 {
-    QStringList paths;
-    const QString root = canonicalDataDirectory();
-
-    QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        const QFileInfo info(it.next());
-        if (isDatabaseFileName(info.fileName())) {
-            paths << info.absoluteFilePath();
-        }
+    if (QFileInfo(targetPath).size() > 0) {
+        return;
     }
 
-    paths.removeDuplicates();
-    return paths;
-}
+    const QString legacyPath = legacyDatabasePath();
+    if (!QFile::exists(legacyPath) || QFileInfo(legacyPath).size() == 0) {
+        return;
+    }
 
-QString toSqliteAttachPath(const QString &path)
-{
-    return QDir::fromNativeSeparators(path).replace(QStringLiteral("'"), QStringLiteral("''"));
+    QDir().mkpath(QFileInfo(targetPath).absolutePath());
+    QFile::remove(targetPath); // 可能残留一个 0 字节的空库
+    if (!QFile::copy(legacyPath, targetPath)) {
+        qWarning() << "Failed to migrate legacy database from" << legacyPath << "to" << targetPath;
+        return;
+    }
+
+    qInfo() << "Migrated legacy database from" << legacyPath << "to" << targetPath;
+    QFile::remove(legacyPath + QStringLiteral(".migrated"));
+    if (!QFile::rename(legacyPath, legacyPath + QStringLiteral(".migrated"))) {
+        qWarning() << "Migrated database but could not rename legacy file:" << legacyPath;
+    }
 }
 
 bool ensureUsageRecordsTable(QSqlDatabase &db)
@@ -67,252 +68,57 @@ bool ensureUsageRecordsTable(QSqlDatabase &db)
     }
 
     QSqlQuery query(db);
-    const bool created = query.exec(
-        "CREATE TABLE IF NOT EXISTS usage_records ("
-        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "date TEXT NOT NULL,"
-        "app_name TEXT NOT NULL,"
-        "window_title TEXT,"
-        "app_path TEXT,"
-        "duration_seconds INTEGER NOT NULL,"
-        "tracked_at TEXT"
-        ")");
-    if (!created) {
+    if (!query.exec(
+            "CREATE TABLE IF NOT EXISTS usage_records ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "date TEXT NOT NULL,"
+            "app_name TEXT NOT NULL,"
+            "window_title TEXT,"
+            "app_path TEXT,"
+            "duration_seconds INTEGER NOT NULL,"
+            "tracked_at TEXT"
+            ")")) {
+        qWarning() << "Failed to create usage_records table:" << query.lastError().text();
         return false;
     }
 
-    query.exec("ALTER TABLE usage_records ADD COLUMN app_path TEXT");
-    query.exec("ALTER TABLE usage_records ADD COLUMN tracked_at TEXT");
+    // 1.0 的旧表没有 app_path / tracked_at，仅在缺列时补一次。
+    QSet<QString> columns;
+    if (query.exec(QStringLiteral("PRAGMA table_info(usage_records)"))) {
+        while (query.next()) {
+            columns.insert(query.value(1).toString());
+        }
+    }
+    if (!columns.contains(QStringLiteral("app_path"))) {
+        query.exec(QStringLiteral("ALTER TABLE usage_records ADD COLUMN app_path TEXT"));
+    }
+    if (!columns.contains(QStringLiteral("tracked_at"))) {
+        query.exec(QStringLiteral("ALTER TABLE usage_records ADD COLUMN tracked_at TEXT"));
+    }
     return true;
 }
 
-bool readDatabaseStats(const QString &path, DbCandidate &out)
+QList<UsageRecord> readRecords(QSqlQuery &query)
 {
-    out = DbCandidate{};
-    out.path = path;
-
-    if (!QFile::exists(path)) {
-        return false;
+    QList<UsageRecord> records;
+    while (query.next()) {
+        UsageRecord record;
+        record.id = query.value(0).toInt();
+        record.date = query.value(1).toString();
+        record.appName = query.value(2).toString();
+        record.windowTitle = query.value(3).toString();
+        record.appPath = query.value(4).toString();
+        record.durationSeconds = query.value(5).toInt();
+        record.trackedAt = query.value(6).toString();
+        records.append(record);
     }
-
-    const QString connectionName = QStringLiteral("stats_%1").arg(qHash(path));
-    if (QSqlDatabase::contains(connectionName)) {
-        QSqlDatabase::removeDatabase(connectionName);
-    }
-
-    {
-        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
-        db.setDatabaseName(path);
-        if (!db.open()) {
-            QSqlDatabase::removeDatabase(connectionName);
-            return false;
-        }
-
-        if (!ensureUsageRecordsTable(db)) {
-            db.close();
-            QSqlDatabase::removeDatabase(connectionName);
-            return false;
-        }
-
-        QSqlQuery query(db);
-        if (!query.exec(QStringLiteral("SELECT COUNT(*), COALESCE(SUM(duration_seconds), 0) FROM usage_records"))) {
-            db.close();
-            QSqlDatabase::removeDatabase(connectionName);
-            return false;
-        }
-
-        if (query.next()) {
-            out.recordCount = query.value(0).toInt();
-            out.totalSeconds = query.value(1).toLongLong();
-        }
-
-        db.close();
-    }
-    QSqlDatabase::removeDatabase(connectionName);
-    return true;
+    return records;
 }
 
-bool isRicherThan(const DbCandidate &left, const DbCandidate &right)
-{
-    if (left.totalSeconds != right.totalSeconds) {
-        return left.totalSeconds > right.totalSeconds;
-    }
-    return left.recordCount > right.recordCount;
-}
-
-bool mergeDatabaseInto(const QString &sourcePath, const QString &targetPath)
-{
-    if (!QFile::exists(sourcePath) || sourcePath == targetPath) {
-        return true;
-    }
-
-    const QString connectionName = QStringLiteral("merge_main");
-    if (QSqlDatabase::contains(connectionName)) {
-        QSqlDatabase::removeDatabase(connectionName);
-    }
-
-    QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
-    db.setDatabaseName(targetPath);
-    if (!db.open()) {
-        QSqlDatabase::removeDatabase(connectionName);
-        return false;
-    }
-
-    if (!ensureUsageRecordsTable(db)) {
-        db.close();
-        QSqlDatabase::removeDatabase(connectionName);
-        return false;
-    }
-
-    QSqlQuery query(db);
-    const QString attachSql = QStringLiteral("ATTACH DATABASE '%1' AS src").arg(toSqliteAttachPath(sourcePath));
-    if (!query.exec(attachSql)) {
-        db.close();
-        QSqlDatabase::removeDatabase(connectionName);
-        return false;
-    }
-
-    const bool merged = query.exec(
-        "INSERT INTO usage_records (date, app_name, window_title, app_path, duration_seconds, tracked_at) "
-        "SELECT s.date, s.app_name, s.window_title, s.app_path, s.duration_seconds, s.tracked_at "
-        "FROM src.usage_records s "
-        "WHERE NOT EXISTS ("
-        "  SELECT 1 FROM usage_records u "
-        "  WHERE u.date = s.date "
-        "    AND u.app_name = s.app_name "
-        "    AND COALESCE(u.window_title, '') = COALESCE(s.window_title, '') "
-        "    AND COALESCE(u.app_path, '') = COALESCE(s.app_path, '') "
-        "    AND u.duration_seconds = s.duration_seconds "
-        "    AND COALESCE(u.tracked_at, '') = COALESCE(s.tracked_at, '')"
-        ")");
-
-    query.exec(QStringLiteral("DETACH DATABASE src"));
-    db.close();
-    QSqlDatabase::removeDatabase(connectionName);
-    return merged;
-}
-
-bool copyDatabaseFileIfRicher(const QString &sourcePath, const QString &targetPath)
-{
-    DbCandidate sourceStats;
-    if (!readDatabaseStats(sourcePath, sourceStats)) {
-        return false;
-    }
-
-    if (QFile::exists(targetPath)) {
-        DbCandidate targetStats;
-        if (!readDatabaseStats(targetPath, targetStats)) {
-            qWarning() << "Skip database copy because target stats are unreadable:" << targetPath;
-            return false;
-        }
-        if (!isRicherThan(sourceStats, targetStats)) {
-            return false;
-        }
-    }
-
-    QDir().mkpath(QFileInfo(targetPath).absolutePath());
-    if (QFile::exists(targetPath)) {
-        const QString backupPath = targetPath + QStringLiteral(".bak");
-        QFile::remove(backupPath);
-        QFile::rename(targetPath, backupPath);
-    }
-
-    if (!QFile::copy(sourcePath, targetPath)) {
-        qWarning() << "Failed to copy database from" << sourcePath << "to" << targetPath;
-        return false;
-    }
-
-    return true;
-}
-
-void archiveDatabaseFile(const QString &path)
-{
-    if (!QFile::exists(path)) {
-        return;
-    }
-
-    const QString archivedPath = path + QStringLiteral(".merged");
-    QFile::remove(archivedPath);
-    if (!QFile::rename(path, archivedPath)) {
-        QFile::remove(path);
-    }
-}
-
-void syncLegacyDatabaseMirrors(const QString &canonicalPath)
-{
-    const QString nestedDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QString nestedPath = QDir(nestedDir).absoluteFilePath(QStringLiteral("screen_time.db"));
-
-    if (QFileInfo(nestedPath).canonicalFilePath() == QFileInfo(canonicalPath).canonicalFilePath()) {
-        return;
-    }
-
-    copyDatabaseFileIfRicher(canonicalPath, nestedPath);
-}
-
-QString consolidateDatabaseFiles()
-{
-    const QString targetPath = canonicalDatabasePath();
-    QDir().mkpath(canonicalDataDirectory());
-
-    QList<DbCandidate> candidates;
-    for (const QString &path : discoverDatabasePaths()) {
-        if (!QFile::exists(path)) {
-            continue;
-        }
-
-        DbCandidate candidate;
-        if (readDatabaseStats(path, candidate)) {
-            candidates.append(candidate);
-        } else {
-            qWarning() << "Skip unreadable database candidate:" << path;
-        }
-    }
-
-    if (candidates.isEmpty()) {
-        return targetPath;
-    }
-
-    std::sort(candidates.begin(), candidates.end(), [](const DbCandidate &a, const DbCandidate &b) {
-        if (a.totalSeconds != b.totalSeconds) {
-            return a.totalSeconds > b.totalSeconds;
-        }
-        if (a.recordCount != b.recordCount) {
-            return a.recordCount > b.recordCount;
-        }
-        return a.path.length() < b.path.length();
-    });
-
-    const DbCandidate primary = candidates.first();
-    qInfo() << "Primary database candidate:" << primary.path
-            << "records=" << primary.recordCount
-            << "totalSeconds=" << primary.totalSeconds;
-
-    if (primary.path != targetPath) {
-        copyDatabaseFileIfRicher(primary.path, targetPath);
-    }
-
-    DbCandidate targetStats;
-    if (!readDatabaseStats(targetPath, targetStats)) {
-        qWarning() << "Canonical database is unreadable:" << targetPath;
-        return primary.path;
-    }
-
-    for (const DbCandidate &candidate : candidates) {
-        if (QFileInfo(candidate.path).canonicalFilePath() == QFileInfo(targetPath).canonicalFilePath()) {
-            continue;
-        }
-
-        mergeDatabaseInto(candidate.path, targetPath);
-        if (!candidate.path.endsWith(QStringLiteral(".merged"), Qt::CaseInsensitive)
-            && !candidate.path.endsWith(QStringLiteral(".bak"), Qt::CaseInsensitive)) {
-            archiveDatabaseFile(candidate.path);
-        }
-    }
-
-    syncLegacyDatabaseMirrors(targetPath);
-    return targetPath;
-}
+const char *kSelectRecords =
+    "SELECT id, date, app_name, window_title, COALESCE(app_path, ''), duration_seconds, "
+    "COALESCE(tracked_at, date || ' 00:00:00') "
+    "FROM usage_records ";
 
 } // namespace
 
@@ -333,29 +139,23 @@ bool Database::init()
         return true;
     }
 
-    const QString dbPath = consolidateDatabaseFiles();
+    const QString path = databasePath();
+    QDir().mkpath(dataDirectory());
+    migrateLegacyDatabaseOnce(path);
 
-    if (QSqlDatabase::contains(QStringLiteral("screentime_main"))) {
-        QSqlDatabase::removeDatabase(QStringLiteral("screentime_main"));
+    if (QSqlDatabase::contains(QString::fromLatin1(kConnectionName))) {
+        QSqlDatabase::removeDatabase(QString::fromLatin1(kConnectionName));
     }
 
-    m_db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("screentime_main"));
-    m_db.setDatabaseName(dbPath);
+    m_db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QString::fromLatin1(kConnectionName));
+    m_db.setDatabaseName(path);
 
     if (!m_db.open()) {
-        qWarning() << "Failed to open database:" << dbPath << m_db.lastError().text();
+        qWarning() << "Failed to open database:" << path << m_db.lastError().text();
         return false;
     }
 
-    DbCandidate stats;
-    if (readDatabaseStats(dbPath, stats)) {
-        qInfo() << "Using database:" << dbPath
-                << "records=" << stats.recordCount
-                << "totalSeconds=" << stats.totalSeconds;
-    } else {
-        qInfo() << "Using database:" << dbPath;
-    }
-
+    qInfo() << "Using database:" << path;
     return ensureTable();
 }
 
@@ -371,7 +171,7 @@ bool Database::addRecord(const QString &date,
                          int durationSeconds,
                          const QString &trackedAt)
 {
-    if (!m_db.isOpen() && !const_cast<Database *>(this)->init()) {
+    if (!m_db.isOpen() && !init()) {
         return false;
     }
 
@@ -389,33 +189,17 @@ bool Database::addRecord(const QString &date,
 
 QList<UsageRecord> Database::queryToday() const
 {
-    QList<UsageRecord> records;
     if (!m_db.isOpen()) {
-        return records;
+        return {};
     }
 
-    const QString today = QDate::currentDate().toString("yyyy-MM-dd");
     QSqlQuery query(m_db);
-    query.prepare("SELECT id, date, app_name, window_title, COALESCE(app_path, ''), duration_seconds, "
-                  "COALESCE(tracked_at, date || ' 00:00:00') "
-                  "FROM usage_records WHERE date = :date");
-    query.bindValue(":date", today);
+    query.prepare(QString::fromLatin1(kSelectRecords) + QStringLiteral("WHERE date = :date"));
+    query.bindValue(":date", QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd")));
     if (!query.exec()) {
-        return records;
+        return {};
     }
-
-    while (query.next()) {
-        UsageRecord record;
-        record.id = query.value(0).toInt();
-        record.date = query.value(1).toString();
-        record.appName = query.value(2).toString();
-        record.windowTitle = query.value(3).toString();
-        record.appPath = query.value(4).toString();
-        record.durationSeconds = query.value(5).toInt();
-        record.trackedAt = query.value(6).toString();
-        records.append(record);
-    }
-    return records;
+    return readRecords(query);
 }
 
 QList<UsageRecord> Database::queryWeekly() const
@@ -426,65 +210,33 @@ QList<UsageRecord> Database::queryWeekly() const
 
 QList<UsageRecord> Database::queryPreviousWeek() const
 {
-    const QDate today = QDate::currentDate();
-    const QString startDate = today.addDays(-13).toString(QStringLiteral("yyyy-MM-dd"));
-    const QString endDate = today.addDays(-7).toString(QStringLiteral("yyyy-MM-dd"));
-
-    QList<UsageRecord> records;
     if (!m_db.isOpen()) {
-        return records;
+        return {};
     }
 
+    const QDate today = QDate::currentDate();
     QSqlQuery query(m_db);
-    query.prepare("SELECT id, date, app_name, window_title, COALESCE(app_path, ''), duration_seconds, "
-                  "COALESCE(tracked_at, date || ' 00:00:00') "
-                  "FROM usage_records WHERE date >= :start_date AND date <= :end_date");
-    query.bindValue(":start_date", startDate);
-    query.bindValue(":end_date", endDate);
+    query.prepare(QString::fromLatin1(kSelectRecords)
+                  + QStringLiteral("WHERE date >= :start_date AND date <= :end_date"));
+    query.bindValue(":start_date", today.addDays(-13).toString(QStringLiteral("yyyy-MM-dd")));
+    query.bindValue(":end_date", today.addDays(-7).toString(QStringLiteral("yyyy-MM-dd")));
     if (!query.exec()) {
-        return records;
+        return {};
     }
-
-    while (query.next()) {
-        UsageRecord record;
-        record.id = query.value(0).toInt();
-        record.date = query.value(1).toString();
-        record.appName = query.value(2).toString();
-        record.windowTitle = query.value(3).toString();
-        record.appPath = query.value(4).toString();
-        record.durationSeconds = query.value(5).toInt();
-        record.trackedAt = query.value(6).toString();
-        records.append(record);
-    }
-    return records;
+    return readRecords(query);
 }
 
 QList<UsageRecord> Database::querySinceDate(const QString &startDate) const
 {
-    QList<UsageRecord> records;
     if (!m_db.isOpen()) {
-        return records;
+        return {};
     }
 
     QSqlQuery query(m_db);
-    query.prepare("SELECT id, date, app_name, window_title, COALESCE(app_path, ''), duration_seconds, "
-                  "COALESCE(tracked_at, date || ' 00:00:00') "
-                  "FROM usage_records WHERE date >= :start_date");
+    query.prepare(QString::fromLatin1(kSelectRecords) + QStringLiteral("WHERE date >= :start_date"));
     query.bindValue(":start_date", startDate);
     if (!query.exec()) {
-        return records;
+        return {};
     }
-
-    while (query.next()) {
-        UsageRecord record;
-        record.id = query.value(0).toInt();
-        record.date = query.value(1).toString();
-        record.appName = query.value(2).toString();
-        record.windowTitle = query.value(3).toString();
-        record.appPath = query.value(4).toString();
-        record.durationSeconds = query.value(5).toInt();
-        record.trackedAt = query.value(6).toString();
-        records.append(record);
-    }
-    return records;
+    return readRecords(query);
 }

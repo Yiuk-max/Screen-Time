@@ -8,7 +8,7 @@
 class FluentToggleSwitch : public QAbstractButton
 {
     Q_OBJECT
-    Q_PROPERTY(double thumbPos READ thumbPos WRITE setThumbPos)
+    Q_PROPERTY(double thumbPos READ thumbPos WRITE setThumbPos)//thumbPos（滑块位置，0.0=最左，1.0=最右）
 public:
     explicit FluentToggleSwitch(QWidget *parent = nullptr);
 

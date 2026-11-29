@@ -23,6 +23,19 @@ The project uses:
 - SQLite for data persistence
 - CMake 3.16+ as the build system
 
+### Local toolchain (verified)
+
+| Tool | Path |
+|---|---|
+| Qt 6.11.1 (MinGW 64-bit) | `D:/Qt/6.11.1/mingw_64` |
+| MinGW 13.1 toolchain | `D:/Qt/Tools/mingw1310_64` |
+| CMake | `D:/Qt/Tools/CMake_64/bin/cmake.exe` |
+| Ninja | `D:/Qt/Tools/Ninja/ninja.exe` |
+| Inno Setup 7 | `D:/Inno Setup 7/ISCC.exe` |
+| Windows SDK | `C:/Program Files (x86)/Windows Kits/10` (10.0.26100.0) |
+
+These paths are already wired into `CMakePresets.json`, `.vscode/launch.json`, and `deploy-scripts/`.
+
 ## Project Architecture
 
 **Screen Time** is a Windows application usage tracking tool built with Qt. The architecture follows a clean separation between tracking, data persistence, and UI.
@@ -36,7 +49,7 @@ The project uses:
    - Uses `GetForegroundWindow()`, `QueryFullProcessImageNameW()`, `GetWindowTextW()`
 
 2. **Database** (`core/database.h`, `core/database.cpp`)
-   - SQLite database stored in `%APPDATA%/ScreenTime/screen_time.db`
+   - SQLite database stored in `%LOCALAPPDATA%/ScreenTime/screen_time.db`
    - Schema: `usage_records` table with date, app_name, window_title, app_path, duration_seconds, tracked_at
    - Provides `queryToday()` and `queryWeekly()` for reporting
    - Auto-migrates old schema versions
@@ -93,7 +106,8 @@ The project uses:
 
 - Requires `PROCESS_QUERY_LIMITED_INFORMATION` and `PROCESS_QUERY_INFORMATION | PROCESS_VM_READ` access rights
 - Uses wide-character Windows APIs (`W` suffix functions)
-- Database path uses `QStandardPaths::AppDataLocation` which resolves to `%APPDATA%/ScreenTime` on Windows
+- Database path is `QStandardPaths::GenericConfigLocation` + `/ScreenTime/screen_time.db`, which resolves to `%LOCALAPPDATA%/ScreenTime/screen_time.db` on Windows
+- v1.0 databases lived in `%APPDATA%/ScreenTime/ScreenTime`; `Database::init()` copies such a legacy database once and renames it `.migrated`
 - Startup launch mode stored in QSettings under `startup/launch_mode` key ("tray" or "window")
 - **Theme is decoupled from UI** — a new theme only fills a `ThemePalette`; no widget code changes are needed.
   All colors/visual parameters come from tokens, and theme switches propagate via `ThemeManager::themeChanged`.

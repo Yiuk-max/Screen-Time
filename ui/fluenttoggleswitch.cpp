@@ -15,8 +15,8 @@ FluentToggleSwitch::FluentToggleSwitch(QWidget *parent)
     setFixedSize(44, 24);
 
     m_animation = new QPropertyAnimation(this, "thumbPos", this);
-    m_animation->setDuration(ThemeManager::instance().theme().design.animNormalMs);
-    m_animation->setEasingCurve(QEasingCurve::OutCubic);
+    m_animation->setDuration(ThemeManager::instance().theme().design.animNormalMs);//动画时长
+    m_animation->setEasingCurve(QEasingCurve::OutCubic);//动画曲线：缓出
 
     // 颜色随主题变化：切换后自动重绘。
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
@@ -29,7 +29,7 @@ QSize FluentToggleSwitch::sizeHint() const
 }
 
 // ── slot ──────────────────────────────────────────────────────────
-void FluentToggleSwitch::setChecked(bool checked, bool animated)
+void FluentToggleSwitch::setChecked(bool checked, bool animated)//设置选中状态，带动画（如果 visible）
 {
     m_checked = checked;
     if (animated && isVisible()) {
@@ -47,7 +47,7 @@ void FluentToggleSwitch::setThumbPos(double pos)
     update();
 }
 
-void FluentToggleSwitch::animateTo(bool checked)
+void FluentToggleSwitch::animateTo(bool checked)//动画切换到指定状态
 {
     m_animation->stop();
     m_animation->setStartValue(m_thumbPos);

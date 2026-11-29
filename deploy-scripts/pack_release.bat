@@ -74,8 +74,15 @@ echo.
 echo [STEP 3/4] Build installer...
 
 set "ISCC="
-if exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" set "ISCC=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-if exist "C:\Program Files\Inno Setup 6\ISCC.exe" set "ISCC=C:\Program Files\Inno Setup 6\ISCC.exe"
+REM Override with: set ISCC_OVERRIDE=D:\path\to\ISCC.exe (Inno Setup 7 is at D:\Inno Setup 7)
+if defined ISCC_OVERRIDE set "ISCC=%ISCC_OVERRIDE%"
+if "%ISCC%"=="" for %%P in (
+    "%ProgramFiles%\Inno Setup 7\ISCC.exe"
+    "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe"
+    "D:\Inno Setup 7\ISCC.exe"
+    "%ProgramFiles%\Inno Setup 6\ISCC.exe"
+    "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+) do if exist "%%~P" set "ISCC=%%~P"
 
 if "%ISCC%"=="" (
     where ISCC >nul 2>nul
@@ -84,7 +91,7 @@ if "%ISCC%"=="" (
 
 if "%ISCC%"=="" (
     echo [WARN] Inno Setup not found. Portable package and zip are still ready.
-    echo [TIP] Install Inno Setup 6, then rerun:
+    echo [TIP] Install Inno Setup 7, then rerun:
     echo        ISCC /DMyAppVersion="%APP_VERSION%" "%PROJECT_ROOT%\installer\ScreenTime.iss"
     goto msix_step
 )

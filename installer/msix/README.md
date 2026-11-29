@@ -20,7 +20,7 @@
 
 ## 生成商店上传包
 
-前置条件：Windows 10/11 SDK、Qt 6 MinGW，以及已经生成的 `release-package\ScreenTime`。
+前置条件：Windows 10/11 SDK（本机为 `C:\Program Files (x86)\Windows Kits\10`，10.0.26100.0）、Qt 6 MinGW（`D:\Qt\6.11.1\mingw_64`），以及已经生成的 `release-package\ScreenTime`。
 
 ```bat
 deploy-scripts\pack_msix.bat
@@ -41,7 +41,7 @@ release-package\msix\ScreenTime_<版本>.msixupload
 
 ```powershell
 deploy-scripts\pack_msix.bat -Sign -DevSign -InstallCertificate
-Add-AppxPackage -Path release-package\msix\ScreenTime_2.0.3.msix
+Add-AppxPackage -Path release-package\msix\ScreenTime_2.0.4.msix
 ```
 
 也可以使用已有代码签名证书：

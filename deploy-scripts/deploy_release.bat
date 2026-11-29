@@ -14,11 +14,16 @@ for /f "usebackq delims=" %%V in ("%VERSION_FILE%") do set "APP_VERSION=%%V"
 if "%APP_VERSION%"=="" set "APP_VERSION=2.0"
 
 set "EXE_PATH=%~1"
-set "BEST_SCORE=-1"
 
 if "%EXE_PATH%"=="" (
-    REM 按修改时间排序，取最新的 exe
-    for /f "delims=" %%F in ('dir /b /s /o-d "%BUILD_DIR%\%EXE_NAME%" 2^>nul') do (
+    REM 优先使用 pack_release 构建的 Release 版本，避免误挑到更新时间的 Debug 产物
+    if exist "%BUILD_DIR%\mingw-release\bin\%EXE_NAME%" (
+        set "EXE_PATH=%BUILD_DIR%\mingw-release\bin\%EXE_NAME%"
+    )
+)
+if "%EXE_PATH%"=="" (
+    REM 否则按修改时间取最新的 exe
+    for /f "delims=" %%F in ('powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%BUILD_DIR%' -Filter '%EXE_NAME%' -Recurse -ErrorAction SilentlyContinue ^| Sort-Object LastWriteTime -Descending ^| Select-Object -First 1 -ExpandProperty FullName"') do (
         if "!EXE_PATH!"=="" set "EXE_PATH=%%F"
     )
 )

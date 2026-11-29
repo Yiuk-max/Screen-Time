@@ -1,9 +1,9 @@
 ; Screen Time Inno Setup 安装脚本
-; 编译需要 Inno Setup 6.0 或更高版本
+; 编译需要 Inno Setup 6.0 或更高版本（本机为 Inno Setup 7）
 ; 先运行 deploy-scripts\deploy_release.bat 生成 release-package\ScreenTime
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.3"
+  #define MyAppVersion "2.0.4"
 #endif
 
 #define MyAppName "Screen Time"
@@ -40,7 +40,7 @@ SetupIconFile=..\icons\app.ico
 #endif
 
 [Languages]
-Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimp"; MessagesFile: "languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -70,6 +70,8 @@ begin
     KeepData := MsgBox('是否保留用户数据（使用记录数据库）？', mbConfirmation, MB_YESNO) = IDYES;
     if not KeepData then
     begin
+      DelTree(ExpandConstant('{localappdata}\ScreenTime'), True, True, True);
+      // 1.0 版本遗留的数据目录
       DelTree(ExpandConstant('{userappdata}\ScreenTime'), True, True, True);
     end;
   end;

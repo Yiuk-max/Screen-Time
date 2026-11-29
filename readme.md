@@ -37,7 +37,7 @@
 - 支持系统托盘、开机自启动，以及启动到托盘或主窗口
 - 内置跟随系统、浅色、深色和六套传统色主题，并可单独选择强调色
 - 支持 9 种界面语言，切换后即时刷新，无需重启
-- 使用 SQLite 本地保存记录，默认位于 `%APPDATA%\ScreenTime\screen_time.db`
+- 使用 SQLite 本地保存记录，默认位于 `%LOCALAPPDATA%\ScreenTime\screen_time.db`
 
 > AI 报告需要用户自行填写 DeepSeek API Key；普通使用统计不依赖网络。
 
@@ -51,11 +51,11 @@
 依赖：CMake 3.16+、支持 C++17 的编译器，以及带有 Core、GUI、Widgets、SQL、Charts、SVG、Network 模块的 Qt 6。
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="D:/Qt/6.x.x/mingw_64"
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="D:/Qt/6.11.1/mingw_64"
 cmake --build build
 ```
 
-也可以直接使用仓库中的 MinGW 预设；如 Qt 安装路径不同，请先修改 `CMakePresets.json`：
+也可以直接使用仓库中的 MinGW 预设（已配置为本机的 `D:/Qt/6.11.1/mingw_64` 与 `D:/Qt/Tools/mingw1310_64`）：
 
 ```bash
 cmake --preset mingw-release
@@ -123,7 +123,7 @@ Screen Time is a Windows usage tracker built with Qt 6. It records foreground ap
 - Run in the system tray and launch automatically into either the tray or main window
 - Choose from system, light, dark, and six traditional-color themes, with optional accent colors
 - Switch between nine interface languages without restarting the application
-- Store all usage records locally in SQLite at `%APPDATA%\ScreenTime\screen_time.db`
+- Store all usage records locally in SQLite at `%LOCALAPPDATA%\ScreenTime\screen_time.db`
 
 > AI reports require a user-provided DeepSeek API key. Regular usage tracking works without an internet connection.
 
@@ -137,11 +137,11 @@ Screen Time is a Windows usage tracker built with Qt 6. It records foreground ap
 Requirements: CMake 3.16+, a C++17-compatible compiler, and Qt 6 with the Core, GUI, Widgets, SQL, Charts, SVG, and Network modules.
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="D:/Qt/6.x.x/mingw_64"
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="D:/Qt/6.11.1/mingw_64"
 cmake --build build
 ```
 
-You can also use the included MinGW presets. Update the Qt paths in `CMakePresets.json` first if your installation is located elsewhere.
+You can also use the included MinGW presets, which already point at `D:/Qt/6.11.1/mingw_64` and `D:/Qt/Tools/mingw1310_64` on the development machine. Update `CMakePresets.json` if your Qt is installed elsewhere:
 
 ```bash
 cmake --preset mingw-release

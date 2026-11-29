@@ -11,7 +11,7 @@ struct UsageRecord {
     QString appName;
     QString windowTitle;
     QString appPath;
-    QString trackedAt;
+    QString trackedAt;//记录被跟踪的时间，格式为"yyyy-MM-dd HH:mm:ss"
     int durationSeconds = 0;
 };
 
