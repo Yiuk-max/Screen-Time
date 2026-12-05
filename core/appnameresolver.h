@@ -1,6 +1,4 @@
-#ifndef APPNAMERESOLVER_H
-#define APPNAMERESOLVER_H
-
+#pragma once
 #include <QString>
 
 // 将进程名/路径转为可读中文名；未知则返回空，由 AI 结合路径推断
@@ -11,4 +9,4 @@ QString formatProcessHintLine(const QString &processName,
                               const QString &appPath,
                               int durationSeconds);
 
-#endif // APPNAMERESOLVER_H
+

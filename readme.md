@@ -12,7 +12,7 @@
 
 ## 简体中文
 
-一款使用 Qt 6 开发的 Windows 屏幕使用时间统计工具。它会在本地记录前台应用的使用时长，并提供当天、近七天和 AI 分析报告。
+一款使用 Qt 6 开发的 Windows 屏幕使用时间统计工具。它会在本地记录前台应用的使用时长，并提供当天、近七天和 AI 分析报告
 
 ### 界面预览
 
@@ -39,7 +39,7 @@
 - 支持 9 种界面语言，切换后即时刷新，无需重启
 - 使用 SQLite 本地保存记录，默认位于 `%LOCALAPPDATA%\ScreenTime\screen_time.db`
 
-> AI 报告需要用户自行填写 DeepSeek API Key；普通使用统计不依赖网络。
+> AI 报告需要用户自行填写 DeepSeek API Key
 
 ### 系统要求
 
@@ -48,7 +48,7 @@
 
 ### 从源码构建
 
-依赖：CMake 3.16+、支持 C++17 的编译器，以及带有 Core、GUI、Widgets、SQL、Charts、SVG、Network 模块的 Qt 6。
+依赖：CMake 3.16+、支持 C++17 的编译器，以及带有 Core、GUI、Widgets、SQL、Charts、SVG、Network 模块的 Qt 6
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="D:/Qt/6.11.1/mingw_64"
@@ -81,7 +81,7 @@ deploy-scripts\pack_msix.bat
 | `msix/ScreenTime_<版本>.msix` | MSIX 包 |
 | `msix/ScreenTime_<版本>.msixupload` | Microsoft Store 上传包 |
 
-MSIX 身份、签名和旁加载说明见 [installer/msix/README.md](installer/msix/README.md)。
+MSIX 身份、签名和旁加载说明见 [installer/msix/README.md](installer/msix/README.md)
 
 ### 项目结构
 

@@ -136,9 +136,9 @@ QString usageCategory(const QString &processKey, const QString &appPath)
         || blob.contains(QStringLiteral("obs"))) {
         return QStringLiteral("影音娱乐");
     }
-    return QStringLiteral("其他");
+    return QStringLiteral("");
 }
-
+//聚合进程使用时长
 QHash<QString, AppAggregate> aggregateByProcess(const QList<UsageRecord> &records)
 {
     QHash<QString, AppAggregate> map;
@@ -160,7 +160,7 @@ QHash<QString, AppAggregate> aggregateByProcess(const QList<UsageRecord> &record
     }
     return map;
 }
-
+// 降序排列
 QList<QPair<QString, qint64>> sortedAppList(const QHash<QString, AppAggregate> &map)
 {
     QList<QPair<QString, qint64>> list;
@@ -187,6 +187,7 @@ QString periodLabelForHour(int hour)
     return QStringLiteral("夜间(22-6点)");
 }
 
+//去掉文本中 Markdown 格式标记，让内容以普通文本形式显示
 QString stripMarkdownForDisplay(const QString &text)
 {
     QString out = text;
@@ -205,7 +206,7 @@ AIReporter::AIReporter(QObject *parent)
     : QObject(parent)
 {
     m_apiEndpoint = QStringLiteral("https://api.deepseek.com/v1/chat/completions");
-    m_model = QStringLiteral("deepseek-chat");
+    m_model = QStringLiteral("deepseek-flash");
 }
 
 void AIReporter::setApiKey(const QString &apiKey)

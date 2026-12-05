@@ -67,8 +67,8 @@ target_compile_definitions(ScreenTime PRIVATE SCREENTIME_VERSION="${PROJECT_VERS
 if(WIN32)
     target_link_libraries(ScreenTime PRIVATE user32 psapi dwmapi runtimeobject ole32 oleaut32)
 
-    # Use the Windows SDK C++/WinRT ABI for the MSIX StartupTask helper.
-    # Only startupmanager.cpp needs C++20; the rest of the project stays C++17.
+    # 使用 Windows SDK C++/WinRT ABI 给 MSIX 的StartupTask helper
+    # 只有 startupmanager.cpp 需要 C++20;项目其它部分保持 C++17
     set(_sdk_include_root "C:/Program Files (x86)/Windows Kits/10/Include")
     if(DEFINED ENV{ProgramFiles})
         get_filename_component(_program_files_parent "$ENV{ProgramFiles}" DIRECTORY)

@@ -9,13 +9,13 @@ public:
   static bool setAutoStartEnabled(bool enabled);
   static bool launchedByAutoStart();
 
-  // WinRT helper entry point used by the packaged (MSIX) build. It runs in a
-  // short-lived child process so a broken StartupTask activation cannot take
-  // down the main application.
+  // WinRT 辅助程序入口点，供打包后的（MSIX）版本使用
+  // 它运行在一个生命周期较短的子进程中，
+  // 因此，即使 StartupTask 激活失败，也不会导致主应用程序崩溃
   static int runWinRtHelper(const QString &operation);
 
 private:
   StartupManager() = delete;
 };
 
-#endif // STARTUPMANAGER_H
+#endif 

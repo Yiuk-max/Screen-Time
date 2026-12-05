@@ -21,7 +21,7 @@ namespace {
 constexpr DWORD kDwmwaLegacyDarkMode = 19;
 constexpr int kDwmcpRound = 2; // DWMWCP_ROUND
 
-} // namespace
+}
 #endif // Q_OS_WIN
 
 namespace WindowBlur {
@@ -50,4 +50,4 @@ void applyFrame(QWidget *window, bool dark)
 #endif
 }
 
-} // namespace WindowBlur
+}

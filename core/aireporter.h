@@ -1,5 +1,4 @@
-#ifndef AIREPORTER_H
-#define AIREPORTER_H
+#pragma once
 
 #include <QObject>
 #include <QString>
@@ -24,7 +23,7 @@ public:
     void setApiEndpoint(const QString &endpoint);
     void setModel(const QString &model);
     void setPromptTemplate(const QString &prompt);
-    // 设置 AI 报告的输出语言（英文语言名，如 "German"）。空或中文时输出中文。
+    // 设置 AI 报告的输出语言 空或中文时输出中文
     void setOutputLanguage(const QString &languageName);
 
     void generateReport(AIReportKind kind,
@@ -63,5 +62,3 @@ private:
     QString m_outputLanguage = QStringLiteral("简体中文");
     QNetworkReply *m_currentReply = nullptr;
 };
-
-#endif // AIREPORTER_H

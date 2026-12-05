@@ -17,7 +17,7 @@ constexpr auto kConnectionName = "screentime_main";
 // 当前数据库目录：%LOCALAPPDATA%/ScreenTime
 QString dataDirectory()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);//%APPDATA%
     return QDir(base).absoluteFilePath(QStringLiteral("ScreenTime"));
 }
 
@@ -84,9 +84,9 @@ bool ensureUsageRecordsTable(QSqlDatabase &db)
 
     // 1.0 的旧表没有 app_path / tracked_at，仅在缺列时补一次。
     QSet<QString> columns;
-    if (query.exec(QStringLiteral("PRAGMA table_info(usage_records)"))) {
+    if (query.exec(QStringLiteral("PRAGMA table_info(usage_records)"))) {//sqlite的PRAGMA table_info命令可以获取表的列信息
         while (query.next()) {
-            columns.insert(query.value(1).toString());
+            columns.insert(query.value(1).toString());//获取字段名
         }
     }
     if (!columns.contains(QStringLiteral("app_path"))) {
@@ -114,7 +114,7 @@ QList<UsageRecord> readRecords(QSqlQuery &query)
     }
     return records;
 }
-
+//COALESCE() 是 SQL 的空值处理,它返回第一个非空值，如果所有值都为空，则返回 NULL
 const char *kSelectRecords =
     "SELECT id, date, app_name, window_title, COALESCE(app_path, ''), duration_seconds, "
     "COALESCE(tracked_at, date || ' 00:00:00') "
@@ -141,9 +141,9 @@ bool Database::init()
 
     const QString path = databasePath();
     QDir().mkpath(dataDirectory());
-    migrateLegacyDatabaseOnce(path);
+    migrateLegacyDatabaseOnce(path);//尝试迁移旧库，如果没有新版本库的话
 
-    if (QSqlDatabase::contains(QString::fromLatin1(kConnectionName))) {
+    if (QSqlDatabase::contains(QString::fromLatin1(kConnectionName))) {//移除同名连接
         QSqlDatabase::removeDatabase(QString::fromLatin1(kConnectionName));
     }
 
