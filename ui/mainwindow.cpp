@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "aireportpage.h"
+#include "core/aireporter.h"
 #include "core/database.h"
 #include "core/startupmanager.h"
 #include "fluenttoggleswitch.h"
@@ -21,6 +22,7 @@
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDir>
 #include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
@@ -32,6 +34,7 @@
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QPainter>
+#include <QProcess>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSize>
@@ -671,6 +674,37 @@ QWidget *MainWindow::createSettingsPage() {
   apiKeyLayout->addWidget(m_deepseekApiKeyEdit);
 
   wrapperLayout->addWidget(apiKeyRow);
+
+  // ── 自定义提示词 ────────────────────────────────────
+  auto *promptRow = new QFrame(wrapper);
+  promptRow->setObjectName(QStringLiteral("settingsCard"));
+  auto *promptLayout = new QHBoxLayout(promptRow);
+  promptLayout->setContentsMargins(14, 12, 14, 12);
+  promptLayout->setSpacing(12);
+
+  auto *promptLabel = new QLabel(promptRow);
+  i18nSetText(promptLabel, "settings.custom_prompt");
+
+  auto *openPromptButton = new QPushButton(promptRow);
+  openPromptButton->setObjectName(QStringLiteral("settingsActionButton"));
+  i18nSetText(openPromptButton, "settings.open_prompt_file");
+  openPromptButton->setCursor(Qt::PointingHandCursor);
+  connect(openPromptButton, &QPushButton::clicked, this, []() {
+    AIReporter::ensurePromptFile();
+    const QString path = AIReporter::promptFilePath();
+    if (!QProcess::startDetached(
+            QStringLiteral("explorer.exe"),
+            {QStringLiteral("/select,") + QDir::toNativeSeparators(path)})) {
+      QDesktopServices::openUrl(
+          QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    }
+  });
+
+  promptLayout->addWidget(promptLabel);
+  promptLayout->addStretch();
+  promptLayout->addWidget(openPromptButton);
+
+  wrapperLayout->addWidget(promptRow);
 
   // 连接启用开关
   connect(m_aiReportEnabledSwitch, &FluentToggleSwitch::toggled, this,

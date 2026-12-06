@@ -4,6 +4,9 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <QDebug>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QJsonArray>
@@ -11,6 +14,8 @@
 #include <QJsonObject>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTextStream>
 #include <QUrl>
 #include <algorithm>
 
@@ -90,77 +95,6 @@ int hourFromTrackedAt(const QString &trackedAt)
     return dt.isValid() ? dt.time().hour() : -1;
 }
 
-QString usageCategory(const QString &processKey, const QString &appPath)
-{
-    const QString blob = (processKey + QLatin1Char(' ') + appPath).toLower();
-
-    if (blob.contains(QStringLiteral("screentime"))) {
-        return QStringLiteral("本程序");
-    }
-    if (blob.contains(QStringLiteral("lockapp"))
-        || blob.contains(QStringLiteral("dwm"))
-        || blob.contains(QStringLiteral("searchhost"))
-        || blob.contains(QStringLiteral("sihost"))
-        || blob.contains(QStringLiteral("runtimebroker"))
-        || blob.contains(QStringLiteral("applicationframehost"))
-        || blob.contains(QStringLiteral("systemsettings"))
-        || blob.contains(QStringLiteral("explorer"))) {
-        return QStringLiteral("系统");
-    }
-    if (blob.contains(QStringLiteral("msedge"))
-        || blob.contains(QStringLiteral("chrome"))
-        || blob.contains(QStringLiteral("firefox"))
-        || blob.contains(QStringLiteral("brave"))
-        || blob.contains(QStringLiteral("opera"))
-        || blob.contains(QStringLiteral("browser"))) {
-        return QStringLiteral("浏览器");
-    }
-    if (blob.contains(QStringLiteral("wechat"))
-        || blob.contains(QStringLiteral("weixin"))
-        || blob.contains(QStringLiteral("qq"))
-        || blob.contains(QStringLiteral("discord"))
-        || blob.contains(QStringLiteral("teams"))
-        || blob.contains(QStringLiteral("slack"))
-        || blob.contains(QStringLiteral("feishu"))
-        || blob.contains(QStringLiteral("dingtalk"))
-        || blob.contains(QStringLiteral("telegram"))) {
-        return QStringLiteral("通讯社交");
-    }
-    if (blob.contains(QStringLiteral("code"))
-        || blob.contains(QStringLiteral("cursor"))
-        || blob.contains(QStringLiteral("devenv"))
-        || blob.contains(QStringLiteral("idea"))
-        || blob.contains(QStringLiteral("pycharm"))
-        || blob.contains(QStringLiteral("android studio"))
-        || blob.contains(QStringLiteral("git"))) {
-        return QStringLiteral("开发工具");
-    }
-    if (blob.contains(QStringLiteral("winword"))
-        || blob.contains(QStringLiteral("excel"))
-        || blob.contains(QStringLiteral("powerpnt"))
-        || blob.contains(QStringLiteral("wps"))
-        || blob.contains(QStringLiteral("notion"))
-        || blob.contains(QStringLiteral("obsidian"))) {
-        return QStringLiteral("办公文档");
-    }
-    if (blob.contains(QStringLiteral("steam"))
-        || blob.contains(QStringLiteral("game"))
-        || blob.contains(QStringLiteral("htgame"))
-        || blob.contains(QStringLiteral("genshin"))
-        || blob.contains(QStringLiteral("launcher"))) {
-        return QStringLiteral("游戏娱乐");
-    }
-    if (blob.contains(QStringLiteral("bilibili"))
-        || blob.contains(QStringLiteral("douyin"))
-        || blob.contains(QStringLiteral("spotify"))
-        || blob.contains(QStringLiteral("cloudmusic"))
-        || blob.contains(QStringLiteral("qqmusic"))
-        || blob.contains(QStringLiteral("vlc"))
-        || blob.contains(QStringLiteral("obs"))) {
-        return QStringLiteral("影音娱乐");
-    }
-    return QStringLiteral("");
-}
 //聚合进程使用时长
 QHash<QString, AppAggregate> aggregateByProcess(const QList<UsageRecord> &records)
 {
@@ -196,21 +130,6 @@ QList<QPair<QString, qint64>> sortedAppList(const QHash<QString, AppAggregate> &
     return list;
 }
 
-QString periodLabelForHour(int hour)
-{
-    if (hour >= 6 && hour < 12) {
-        return QStringLiteral("上午(6-12点)");
-    }
-    if (hour >= 12 && hour < 18) {
-        return QStringLiteral("下午(12-18点)");
-    }
-    if (hour >= 18 && hour < 22) {
-        return QStringLiteral("傍晚(18-22点)");
-    }
-    return QStringLiteral("夜间(22-6点)");
-}
-
-//去掉文本中 Markdown 格式标记，让内容以普通文本形式显示
 QString stripMarkdownForDisplay(const QString &text)
 {
     QString out = text;
@@ -223,6 +142,18 @@ QString stripMarkdownForDisplay(const QString &text)
     return out.trimmed();
 }
 
+// ── 默认提示词 ─────────────────────────────────────────────────────
+// prompt.txt 只存放系统提示词；报告类型和统计数据由代码追加。
+QString defaultSystemPrompt()
+{
+    return QStringLiteral(
+        "屏幕使用时间分析。你必须依据用户消息中的「程序预计算数据」撰写屏幕使用分析报告。\n"
+        "数据里是 Windows 进程名（如 msedge.exe、LockApp.exe），请结合路径、窗口标题与本地识别提示，"
+        "判断真实软件名，并在报告中尽量使用用户熟悉的软件名称，不要直接堆砌英文进程名。\n"
+        "报告的内容、章节、结构与表达方式由你自行决定，不需要套用固定模板。\n"
+        "输出为纯文本，不要使用 #、**、---、代码块等 Markdown 符号。");
+}
+
 } // namespace
 
 AIReporter::AIReporter(QObject *parent)
@@ -230,6 +161,7 @@ AIReporter::AIReporter(QObject *parent)
 {
     m_apiEndpoint = QStringLiteral("https://api.deepseek.com/v1/chat/completions");
     m_model = QStringLiteral("deepseek-flash");
+    ensurePromptFile();
 }
 
 void AIReporter::setApiKey(const QString &apiKey)
@@ -251,11 +183,42 @@ void AIReporter::setModel(const QString &model)
     }
 }
 
-void AIReporter::setPromptTemplate(const QString &prompt)
+QString AIReporter::promptFilePath()
 {
-    if (!prompt.isEmpty()) {
-        m_promptTemplate = prompt;
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    return QDir(base).absoluteFilePath(QStringLiteral("ScreenTime/prompt.txt"));
+}
+
+bool AIReporter::ensurePromptFile()
+{
+    const QString path = promptFilePath();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    if (QFileInfo(path).size() > 0) {
+        return true;
     }
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        qWarning() << "Failed to create prompt file:" << path << file.errorString();
+        return false;
+    }
+    QTextStream stream(&file);
+    stream.setEncoding(QStringConverter::Utf8);
+    stream << defaultSystemPrompt();
+    stream.flush();
+    return stream.status() == QTextStream::Ok;
+}
+
+QString AIReporter::promptFileContent() const
+{
+    ensurePromptFile();
+    QFile file(promptFilePath());
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString();
+    }
+    const QString content =
+        QString::fromUtf8(file.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    return content.trimmed();
 }
 
 void AIReporter::setOutputLanguage(const QString &languageName)
@@ -321,7 +284,7 @@ void AIReporter::generateReport(AIReportKind kind,
     requestBody[QStringLiteral("temperature")] = 0.7;
     // deepseek-flash 是推理模型，reasoning_content 也计入 max_tokens；
     // 预算太小会导致推理耗尽额度、content 为空（finish_reason=length）。
-    requestBody[QStringLiteral("max_tokens")] = 32768;
+    requestBody[QStringLiteral("max_tokens")] = 131072;
 
     // 发送 HTTP POST 请求到 AI
     QNetworkRequest request{QUrl(m_apiEndpoint)};
@@ -406,18 +369,18 @@ void AIReporter::onReplyFinished()
 
 QString AIReporter::systemPromptForKind(AIReportKind kind) const
 {
-    const QString reportName = kind == AIReportKind::Daily ? QStringLiteral("日") : QStringLiteral("周");
-    QString prompt = QStringLiteral(
-               "屏幕使用时间分析。你必须依据用户消息中的「程序预计算数据」撰写%1报，"
-               "报告中所有应用名称须写成用户常用名：数据里是 Windows 进程名（如 msedge.exe、LockApp.exe），"
-               "结合路径、窗口标题、本地识别提示与知识判断真实软件名"
-               "对陌生进程请尽量准确推断，勿直接堆砌英文进程名。"
-               "输出为纯文本：用「一、二、三」或「1. 2. 3.」分节，禁止 #、**、---、代码块等 Markdown 符号")
-        .arg(reportName);
-    if (!isChineseOutput()) {
-        prompt += QStringLiteral(" 请使用%1撰写整份报告（包括标题、分节、分类与说明），"
-                                 "不要输出中文；应用名称使用%1中的常用名称。")
-                      .arg(m_outputLanguage);
+    QString prompt = promptFileContent();
+    if (prompt.isEmpty()) {
+        prompt = defaultSystemPrompt();
+    }
+
+    prompt += kind == AIReportKind::Daily
+                  ? QStringLiteral("\n\n本次请生成每日报告。")
+                  : QStringLiteral("\n\n本次请生成每周报告。");
+
+    const QString languageDirective = outputLanguageDirective();
+    if (!languageDirective.isEmpty()) {
+        prompt += QStringLiteral("\n") + languageDirective.trimmed();
     }
     return prompt;
 }
@@ -428,38 +391,18 @@ QString AIReporter::buildPrompt(AIReportKind kind,
 {
     const int thisSeconds = totalDurationSeconds(records);
     const int compareSeconds = totalDurationSeconds(compareRecords);
-    const QString comparison = formatWeekComparison(thisSeconds, compareSeconds);
-    const QString stats = buildStatisticsBlock(kind, records, compareRecords);//聚合零散数据，分类贴标签
+    const QString stats = buildStatisticsBlock(kind, records, compareRecords);
 
     if (kind == AIReportKind::Daily) {
-        return outputLanguageDirective() + QStringLiteral(
-                   "请根据以下数据撰写「今日屏幕使用分析报告」。\n\n"
-                   "【章节】\n"
-                   "一、总时长概览\n"
-                   "二、分类统计（浏览器/开发/办公/游戏/通讯/系统/其他）\n"
-                   "三、按小时使用分布与高峰时段\n"
-                   "四、Top10 应用列表（必须按下方 Top10 时长排序）\n"
-                   "五、上午(6-12点)主要做什么\n"
-                   "六、下午(12-18点)主要做什么\n"
-                   "七、使用习惯建议\n\n"
-                   "【程序预计算数据】\n%1")
+        return QStringLiteral("请根据以下数据撰写「今日屏幕使用分析报告」。\n\n"
+                              "【程序预计算数据】\n%1")
             .arg(stats);
     }
 
-    return outputLanguageDirective() + QStringLiteral(
-               "请根据以下数据撰写「本周屏幕使用分析报告」。\n\n"
-               "【章节】\n"
-               "一、总时长概览\n"
-               "二、与上周环比\n"
-               "三、分类统计（浏览器/开发/办公/游戏/通讯/系统/其他）\n"
-               "四、每日使用趋势（近7天逐日）\n"
-               "五、高峰时段（按小时分布）\n"
-               "六、Top10 应用列表（必须严格按下方 Top10 排序与时长）\n"
-               "七、上午(6-12点)主要做什么\n"
-               "八、下午(12-18点)主要做什么\n"
-               "九、是否需要调整的习惯与建议\n\n"
-               "【程序已计算的环比】\n%1\n\n"
-               "【程序预计算数据】\n%2")
+    const QString comparison = formatWeekComparison(thisSeconds, compareSeconds);
+    return QStringLiteral("请根据以下数据撰写「本周屏幕使用分析报告」。\n\n"
+                          "【程序已计算的环比】\n%1\n\n"
+                          "【程序预计算数据】\n%2")
         .arg(comparison, stats);
 }
 // 聚合零散数据
@@ -480,23 +423,6 @@ QString AIReporter::buildStatisticsBlock(AIReportKind kind,
         const QHash<QString, AppAggregate> prevMap = aggregateByProcess(compareRecords);
         lines << QStringLiteral("上周总时长: %1").arg(formatDuration(totalDurationSeconds(compareRecords)));
         lines << QStringLiteral("上周记录条数: %1").arg(compareRecords.size());
-    }
-
-    // 分类统计
-    QHash<QString, qint64> categorySeconds;
-    for (auto it = appMap.cbegin(); it != appMap.cend(); ++it) {
-        const QString cat = usageCategory(it.key(), it.value().samplePath);
-        categorySeconds[cat] += it.value().seconds;
-    }
-    lines << QString();
-    lines << QStringLiteral("【分类统计（程序汇总，请据此撰写）】");
-    QList<QPair<QString, qint64>> cats;
-    for (auto it = categorySeconds.cbegin(); it != categorySeconds.cend(); ++it) {
-        cats.append({it.key(), it.value()});
-    }
-    std::sort(cats.begin(), cats.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
-    for (const auto &c : cats) {
-        lines << QStringLiteral("- %1: %2").arg(c.first, formatDuration(static_cast<int>(c.second)));
     }
 
     // 每日趋势
@@ -530,8 +456,6 @@ QString AIReporter::buildStatisticsBlock(AIReportKind kind,
     }
     lines << QString();
     lines << QStringLiteral("【按小时分布（%1 条记录含时间戳）】").arg(hourKnownRecords);
-    int peakHour = 0;
-    qint64 peakVal = 0;
     for (int h = 0; h < 24; ++h) {
         if (hourSeconds[h] > 0) {
             lines << QStringLiteral("- %1:00-%2:59: %3")
@@ -539,52 +463,11 @@ QString AIReporter::buildStatisticsBlock(AIReportKind kind,
                          .arg(h, 2, 10, QChar('0'))
                          .arg(formatDuration(static_cast<int>(hourSeconds[h])));
         }
-        if (hourSeconds[h] > peakVal) {
-            peakVal = hourSeconds[h];
-            peakHour = h;
-        }
-    }
-    if (peakVal > 0) {
-        lines << QStringLiteral("高峰时段: %1:00-%2:59（%3）")
-                     .arg(peakHour, 2, 10, QChar('0'))
-                     .arg(peakHour, 2, 10, QChar('0'))
-                     .arg(formatDuration(static_cast<int>(peakVal)));
     }
 
-    // 上午 / 下午
-    QHash<QString, qint64> morningApps;
-    QHash<QString, qint64> afternoonApps;
-    for (const UsageRecord &r : records) {
-        const int hour = hourFromTrackedAt(r.trackedAt);
-        const QString key = normalizeProcessKey(r.appName, r.appPath);
-        if (hour >= 6 && hour < 12) {
-            morningApps[key] += r.durationSeconds;
-        } else if (hour >= 12 && hour < 18) {
-            afternoonApps[key] += r.durationSeconds;
-        }
-    }
-    auto formatTopPeriod = [&appMap](const QHash<QString, qint64> &periodMap) {
-        QList<QPair<QString, qint64>> items;
-        for (auto it = periodMap.cbegin(); it != periodMap.cend(); ++it) {
-            items.append({it.key(), it.value()});
-        }
-        std::sort(items.begin(), items.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
-        QStringList out;
-        for (int i = 0; i < qMin(5, items.size()); ++i) {
-            const AppAggregate agg = appMap.value(items[i].first);
-            const QString known = resolveAppDisplayName(agg.processName, agg.samplePath);
-            const QString name = known.isEmpty() ? agg.processName : known;
-            out << QStringLiteral("%1(%2)").arg(name, formatDuration(static_cast<int>(items[i].second)));
-        }
-        return out.isEmpty() ? QStringLiteral("无足够分时数据") : out.join(QStringLiteral("、"));
-    };
+    // Top10 — 按使用时长降序
     lines << QString();
-    lines << QStringLiteral("【上午 6-12 点 Top 应用（程序汇总）】") << formatTopPeriod(morningApps);
-    lines << QStringLiteral("【下午 12-18 点 Top 应用（程序汇总）】") << formatTopPeriod(afternoonApps);
-
-    // Top10 — 权威列表
-    lines << QString();
-    lines << QStringLiteral("【Top10 应用（按时长降序，报告必须与此一致）】");
+    lines << QStringLiteral("【使用时长 Top10 应用】");
     for (int i = 0; i < qMin(10, sortedApps.size()); ++i) {
         const AppAggregate agg = appMap.value(sortedApps[i].first);
         lines << formatProcessHintLine(agg.processName,
@@ -611,7 +494,7 @@ QString AIReporter::buildStatisticsBlock(AIReportKind kind,
 
     // 进程识别提示
     lines << QString();
-    lines << QStringLiteral("【进程识别提示（撰写时请用中文名）】");
+    lines << QStringLiteral("【应用名称参考】");
     for (int i = 0; i < qMin(15, sortedApps.size()); ++i) {
         const AppAggregate agg = appMap.value(sortedApps[i].first);
         const QString known = resolveAppDisplayName(agg.processName, agg.samplePath);

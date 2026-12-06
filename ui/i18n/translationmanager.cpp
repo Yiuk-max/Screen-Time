@@ -57,6 +57,8 @@ const TranslationEntry kEntries[] = {
     {"settings.ai_section", "AI 分析报告", "AI Reports", "AI 分析報告", "Ҳисоботҳои AI", "AI रिपोर्ट", "ШІ-звіти", "KI-Berichte", "Rapports IA", "AI-rapporten"},
     {"settings.ai_enable", "启用分析报告", "Enable AI reports", "啟用分析報告", "Фаъол кардани ҳисоботҳои AI", "AI रिपोर्ट सक्षम करें", "Увімкнути ШІ-звіти", "KI-Berichte aktivieren", "Activer les rapports IA", "AI-rapporten inschakelen"},
     {"settings.api_key", "DeepSeek API Key", "DeepSeek API Key", "DeepSeek API Key", "Калиди API-и DeepSeek", "DeepSeek API कुंजी", "Ключ API DeepSeek", "DeepSeek API Key", "Clé API DeepSeek", "DeepSeek API-sleutel"},
+    {"settings.custom_prompt", "自定义提示词", "Custom prompt", "自訂提示詞", "Нишондиҳандаи фармоишӣ", "कस्टम प्रॉम्प्ट", "Власний запит", "Benutzerdefinierter Prompt", "Prompt personnalisé", "Aangepaste prompt"},
+    {"settings.open_prompt_file", "打开文件位置", "Open file location", "開啟檔案位置", "Кушодани ҷойгиршавии файл", "फ़ाइल स्थान खोलें", "Відкрити розташування файлу", "Dateispeicherort öffnen", "Ouvrir l'emplacement du fichier", "Bestandslocatie openen"},
     {"settings.help", "帮助", "Help", "說明", "Кӯмак", "सहायता", "Довідка", "Hilfe", "Aide", "Help"},
     {"settings.version", "当前版本", "Version", "目前版本", "Версия", "संस्करण", "Версія", "Version", "Version", "Versie"},
     {"settings.about", "关于", "About", "關於", "Дар бораи", "परिचय", "Про програму", "Über", "À propos", "Over"},

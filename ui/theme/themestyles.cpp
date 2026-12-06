@@ -336,6 +336,20 @@ QFrame#settingsCard[settingsCardVariant="link"] QPushButton {
 QFrame#settingsCard[settingsCardVariant="link"] QPushButton:hover {
     color: %linkHover%;
 }
+QPushButton#settingsActionButton {
+    color: %textPrimary%;
+    background-color: %inputBackground%;
+    border: %borderWidth%px solid %inputBorder%;
+    border-radius: %radiusMd%px;
+    padding: 6px %spaceMd%px;
+    font-size: %fontSizeMd%px;
+}
+QPushButton#settingsActionButton:hover {
+    border-color: %focus%;
+}
+QPushButton#settingsActionButton:pressed {
+    background-color: %surfacePressed%;
+}
 QLabel#settingsPageTitle {
     font-size: %fontSizeXl%px;
     font-weight: %weightSemiBold%;

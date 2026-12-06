@@ -19,10 +19,14 @@ class AIReporter : public QObject
 public:
     explicit AIReporter(QObject *parent = nullptr);
 
+    // 自定义提示词文件：%LOCALAPPDATA%/ScreenTime/prompt.txt
+    // 文件不存在或为空时，用代码里的默认提示词重新创建。
+    static QString promptFilePath();
+    static bool ensurePromptFile();
+
     void setApiKey(const QString &apiKey);
     void setApiEndpoint(const QString &endpoint);
     void setModel(const QString &model);
-    void setPromptTemplate(const QString &prompt);
     // 设置 AI 报告的输出语言 空或中文时输出中文
     void setOutputLanguage(const QString &languageName);
 
@@ -53,12 +57,12 @@ private:
     QString systemPromptForKind(AIReportKind kind) const;
     QString outputLanguageDirective() const;
     bool isChineseOutput() const;
+    QString promptFileContent() const;
 
     QNetworkAccessManager m_networkManager;
     QString m_apiKey;
     QString m_apiEndpoint;
     QString m_model;
-    QString m_promptTemplate;
     QString m_outputLanguage = QStringLiteral("简体中文");
     QNetworkReply *m_currentReply = nullptr;
 };
