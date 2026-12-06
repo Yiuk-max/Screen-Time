@@ -7,6 +7,10 @@
 #include <QVector>
 #include <QWidget>
 
+#include <memory>
+
+#include "barrenderer.h"
+
 class HourlyChartWidget : public QWidget
 {
     Q_OBJECT
@@ -22,7 +26,9 @@ public:
                       const QMap<QString, QIcon> &appIconsByName,
                       bool hourRangeTooltip,
                       int fixedMaxMinutes = -1,
-                      int tickIntervalMinutes = 30);
+                      int tickIntervalMinutes = 30,
+                      int hoursPerBucket = 1,
+                      const QVector<int> &barMinutesByBucket = {});
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -32,8 +38,10 @@ protected:
 private:
     QRect chartRect() const;
     int hoverBucketAtPosition(const QPoint &position) const;
+    void rebuildRenderer();
 
     QVector<int> m_minutesByBucket;
+    QVector<int> m_barMinutesByBucket;
     QStringList m_bucketLabels;
     QMap<int, QVector<QPair<QString, int>>> m_topAppsByBucket;
     QMap<QString, QIcon> m_appIconsByName;
@@ -41,4 +49,7 @@ private:
     bool m_hourRangeTooltip = false;
     int m_fixedMaxMinutes = -1;
     int m_tickIntervalMinutes = 30;
+    int m_hoursPerBucket = 1;
+    quint32 m_sessionSeed = 0;
+    std::unique_ptr<BarRenderer> m_barRenderer;
 };

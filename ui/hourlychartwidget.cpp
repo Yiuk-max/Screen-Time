@@ -7,6 +7,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRandomGenerator>
 
 static QString formatDurationFromMinutes(int minutes)
 {
@@ -21,9 +22,24 @@ HourlyChartWidget::HourlyChartWidget(QWidget *parent)
     setMouseTracking(true);
     setMinimumHeight(0);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_sessionSeed = QRandomGenerator::global()->generate();
+    rebuildRenderer();
     // 颜色全部来自当前 Theme，主题切换时自动重绘。
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this](const Theme &) { update(); });
+            [this](const Theme &) {
+                rebuildRenderer();
+                update();
+            });
+}
+
+void HourlyChartWidget::rebuildRenderer()
+{
+    const Theme &theme = ThemeManager::instance().theme();
+    if (theme.barAssetSet == QStringLiteral("christmas")) {
+        m_barRenderer = std::make_unique<ChristmasBarRenderer>(m_sessionSeed);
+    } else {
+        m_barRenderer = std::make_unique<SolidBarRenderer>();
+    }
 }
 
 void HourlyChartWidget::setDailyData(const QVector<int> &minutesByHour,
@@ -38,15 +54,20 @@ void HourlyChartWidget::setChartData(const QVector<int> &minutesByBucket,
                                      const QMap<QString, QIcon> &appIconsByName,
                                      bool hourRangeTooltip,
                                      int fixedMaxMinutes,
-                                     int tickIntervalMinutes)
+                                     int tickIntervalMinutes,
+                                     int hoursPerBucket,
+                                     const QVector<int> &barMinutesByBucket)
 {
     m_minutesByBucket = minutesByBucket;
+    m_barMinutesByBucket = barMinutesByBucket.isEmpty() ? minutesByBucket
+                                                        : barMinutesByBucket;
     m_bucketLabels = bucketLabels;
     m_topAppsByBucket = topAppsByBucket;
     m_appIconsByName = appIconsByName;
     m_hourRangeTooltip = hourRangeTooltip;
     m_fixedMaxMinutes = fixedMaxMinutes;
     m_tickIntervalMinutes = qMax(1, tickIntervalMinutes);
+    m_hoursPerBucket = qMax(1, hoursPerBucket);
     update();
 }
 
@@ -109,23 +130,32 @@ void HourlyChartWidget::paintEvent(QPaintEvent *event)
         p.drawText(x - 18, area.bottom() + 28, label);
     }
 
+    // 主体柱子之前先画间隙补充素材（雪人、路灯、小树等）。
+    // 只在左右两侧都有柱子的空隙里插入。
+    if (m_barRenderer) {
+        const int gapCount = bucketCount - 1;
+        for (int gap = 0; gap < gapCount; ++gap) {
+            const bool leftHasBar =
+                gap < m_barMinutesByBucket.size() && m_barMinutesByBucket[gap] > 0;
+            const bool rightHasBar =
+                gap + 1 < m_barMinutesByBucket.size() &&
+                m_barMinutesByBucket[gap + 1] > 0;
+            if (leftHasBar && rightHasBar) {
+                m_barRenderer->paintGap(p, area, gap, gapCount);
+            }
+        }
+    }
+
     for (int i = 0; i < bucketCount; ++i) {
         const int minutes = (i < m_minutesByBucket.size()) ? m_minutesByBucket[i] : 0;
-        if (minutes <= 0) {
+        const int barMinutes =
+            (i < m_barMinutesByBucket.size()) ? m_barMinutesByBucket[i] : minutes;
+        if (barMinutes <= 0) {
             continue;
         }
-
-        const double ratio = qMin(1.0, static_cast<double>(minutes) / maxMinutes);
-        const int barHeight = static_cast<int>(ratio * area.height());
-        const int x = area.left() + static_cast<int>(i * slotWidth + slotWidth * 0.2);
-        const int w = qMax(6, static_cast<int>(slotWidth * 0.6));
-        const int y = area.bottom() - barHeight;
-
-        QRect barRect(x, y, w, barHeight);
-        p.setPen(Qt::NoPen);
-        // 纯色柱：颜色来自主题图表 Token。
-        p.setBrush(chartTheme.bar);
-        p.drawRoundedRect(barRect, 3, 3);
+        if (m_barRenderer) {
+            m_barRenderer->paintBar(p, area, i, bucketCount, minutes, barMinutes, maxMinutes);
+        }
     }
 
     if (m_hoverBucket >= 0 && m_hoverBucket < bucketCount) {
@@ -150,7 +180,9 @@ void HourlyChartWidget::paintEvent(QPaintEvent *event)
         p.setPen(chartTheme.tooltipText);
         QString summary = i18n("chart.total").arg(formatDurationFromMinutes(minutes));
         if (m_hourRangeTooltip) {
-            summary += i18n("chart.hour_range").arg(m_hoverBucket).arg(m_hoverBucket + 1);
+            summary += i18n("chart.hour_range")
+                           .arg(m_hoverBucket * m_hoursPerBucket)
+                           .arg((m_hoverBucket + 1) * m_hoursPerBucket);
         }
         p.drawText(tipRect.adjusted(12, 10, -12, -10), Qt::AlignLeft | Qt::AlignTop, summary);
 

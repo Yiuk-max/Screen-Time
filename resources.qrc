@@ -2,4 +2,63 @@
     <qresource prefix="/icons">
         <file>icons/app.png</file>
     </qresource>
+    <qresource prefix="/christmas-bars">
+        <file alias="red-gable-cottage.png">Illustrations/red-gable-cottage.png</file>
+        <file alias="green-dome-cottage.png">Illustrations/green-dome-cottage.png</file>
+        <file alias="beige-chimney-cottage.png">Illustrations/beige-chimney-cottage.png</file>
+        <file alias="red-arched-cottage.png">Illustrations/red-arched-cottage.png</file>
+        <file alias="green-round-window-cottage.png">Illustrations/green-round-window-cottage.png</file>
+        <file alias="beige-fence-cottage.png">Illustrations/beige-fence-cottage.png</file>
+        <file alias="red-arched-house.png">Illustrations/red-arched-house.png</file>
+        <file alias="green-gable-house.png">Illustrations/green-gable-house.png</file>
+        <file alias="beige-pine-house.png">Illustrations/beige-pine-house.png</file>
+        <file alias="red-square-window-house.png">Illustrations/red-square-window-house.png</file>
+        <file alias="green-pine-cottage.png">Illustrations/green-pine-cottage.png</file>
+        <file alias="beige-fence-house.png">Illustrations/beige-fence-house.png</file>
+        <file alias="red-pine-house.png">Illustrations/red-pine-house.png</file>
+        <file alias="green-door-house.png">Illustrations/green-door-house.png</file>
+        <file alias="beige-bare-tree-house.png">Illustrations/beige-bare-tree-house.png</file>
+        <file alias="red-holly-house.png">Illustrations/red-holly-house.png</file>
+        <file alias="green-bare-tree-house.png">Illustrations/green-bare-tree-house.png</file>
+        <file alias="beige-pine-fence-house.png">Illustrations/beige-pine-fence-house.png</file>
+        <file alias="red-apartment.png">Illustrations/red-apartment.png</file>
+        <file alias="green-steep-roof-house.png">Illustrations/green-steep-roof-house.png</file>
+        <file alias="beige-church.png">Illustrations/beige-church.png</file>
+        <file alias="red-chimney-house.png">Illustrations/red-chimney-house.png</file>
+        <file alias="green-apartment.png">Illustrations/green-apartment.png</file>
+        <file alias="beige-church-tower.png">Illustrations/beige-church-tower.png</file>
+        <file alias="city-red-awning-cottage.png">Illustrations/city-red-awning-cottage.png</file>
+        <file alias="city-green-garland-cottage.png">Illustrations/city-green-garland-cottage.png</file>
+        <file alias="city-beige-arched-cottage.png">Illustrations/city-beige-arched-cottage.png</file>
+        <file alias="city-red-garland-house.png">Illustrations/city-red-garland-house.png</file>
+        <file alias="city-green-wreath-house.png">Illustrations/city-green-wreath-house.png</file>
+        <file alias="city-beige-shop-house.png">Illustrations/city-beige-shop-house.png</file>
+        <file alias="city-red-awning-house.png">Illustrations/city-red-awning-house.png</file>
+        <file alias="city-green-garland-house.png">Illustrations/city-green-garland-house.png</file>
+        <file alias="city-beige-balcony-house.png">Illustrations/city-beige-balcony-house.png</file>
+        <file alias="city-red-garland-house-2.png">Illustrations/city-red-garland-house-2.png</file>
+        <file alias="city-green-awning-house.png">Illustrations/city-green-awning-house.png</file>
+        <file alias="city-beige-garland-house.png">Illustrations/city-beige-garland-house.png</file>
+        <file alias="city-clock-tower.png">Illustrations/city-clock-tower.png</file>
+        <file alias="city-green-garland-tower.png">Illustrations/city-green-garland-tower.png</file>
+        <file alias="city-red-garland-tower.png">Illustrations/city-red-garland-tower.png</file>
+        <file alias="city-beige-wreath-house.png">Illustrations/city-beige-wreath-house.png</file>
+        <file alias="city-green-awning-tower.png">Illustrations/city-green-awning-tower.png</file>
+        <file alias="city-red-dome-tower.png">Illustrations/city-red-dome-tower.png</file>
+    </qresource>
+    <qresource prefix="/christmas-fillers">
+        <file alias="snowy-bush.png">Illustrations/snowy-bush.png</file>
+        <file alias="snowy-sapling.png">Illustrations/snowy-sapling.png</file>
+        <file alias="berry-bush.png">Illustrations/berry-bush.png</file>
+        <file alias="pine-small.png">Illustrations/pine-small.png</file>
+        <file alias="pine-medium.png">Illustrations/pine-medium.png</file>
+        <file alias="pine-large.png">Illustrations/pine-large.png</file>
+        <file alias="bare-tree.png">Illustrations/bare-tree.png</file>
+        <file alias="bare-tree-slim.png">Illustrations/bare-tree-slim.png</file>
+        <file alias="street-lamp.png">Illustrations/street-lamp.png</file>
+        <file alias="snowman.png">Illustrations/snowman.png</file>
+        <file alias="gift-boxes.png">Illustrations/gift-boxes.png</file>
+        <file alias="holly-bush.png">Illustrations/holly-bush.png</file>
+        <file alias="signpost.png">Illustrations/signpost.png</file>
+    </qresource>
 </RCC>

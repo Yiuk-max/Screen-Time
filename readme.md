@@ -32,14 +32,17 @@
 
 - 统计当天和近七天的电脑使用时间
 - 按小时或日期显示柱状图，悬停可查看时段总时长和常用应用
+- 圣诞小镇主题使用随机圣诞房屋作为柱子，并在柱子间隙随机插入雪人、路灯等小素材
 - 汇总应用使用时长，并支持拖动分隔条调整图表与列表区域
 - 生成当天或本周的 AI 使用报告，支持导出历史报告
+- 支持 DeepSeek / OpenAI 两种服务商，提示词可通过 `prompt.txt` 自定义
 - 支持系统托盘、开机自启动，以及启动到托盘或主窗口
-- 内置跟随系统、浅色、深色和六套传统色主题，并可单独选择强调色
+- 内置浅色、六套传统色、圣诞小镇、圣诞和随机主题，并可单独选择强调色
 - 支持 9 种界面语言，切换后即时刷新，无需重启
-- 使用 SQLite 本地保存记录，默认位于 `%LOCALAPPDATA%\ScreenTime\screen_time.db`
+- 使用 SQLite 本地保存使用记录和 AI 报告，默认位于 `%LOCALAPPDATA%\ScreenTime\screen_time.db`
 
-> AI 报告需要用户自行填写 DeepSeek API Key
+> AI 报告需要用户自行填写 DeepSeek 或 OpenAI API Key；报告提示词保存在 `%LOCALAPPDATA%\ScreenTime\prompt.txt`，可直接编辑。
+> 圣诞主题柱状图使用的素材内嵌在程序中，源文件位于 `Illustrations/`。
 
 ### 系统要求
 
@@ -86,12 +89,15 @@ MSIX 身份、签名和旁加载说明见 [installer/msix/README.md](installer/m
 ### 项目结构
 
 ```text
-core/           应用跟踪、数据库、自启动和 AI 报告
-ui/             主窗口、图表、主题和多语言
-installer/      Inno Setup 与 MSIX 清单
-deploy-scripts/ 构建及打包脚本
-screenshots/    README 界面截图
+core/            应用跟踪、数据库、自启动和 AI 报告
+ui/              主窗口、图表、主题和多语言
+Illustrations/   圣诞主题素材（已内嵌进 resources.qrc）
+installer/       Inno Setup 与 MSIX 清单
+deploy-scripts/  构建及打包脚本
+screenshots/     README 界面截图
 ```
+
+界面实现细节见 [界面实现文档.md](界面实现文档.md)。
 
 ---
 
@@ -118,14 +124,17 @@ Screen Time is a Windows usage tracker built with Qt 6. It records foreground ap
 - Track total computer usage for today and the last seven days
 - Display usage by hour or day in a bar chart
 - Hover over a bar to view its total duration and most-used applications
+- The Christmas Village theme uses random Christmas houses as bars, with small decorations inserted between them
 - View per-application usage and resize the chart and application list with a splitter
 - Generate AI reports for today or the current week and export saved reports
+- Choose between DeepSeek and OpenAI; customize the prompt through `prompt.txt`
 - Run in the system tray and launch automatically into either the tray or main window
-- Choose from system, light, dark, and six traditional-color themes, with optional accent colors
+- Choose from light, six traditional-color, Christmas Village, Christmas, and random themes, with optional accent colors
 - Switch between nine interface languages without restarting the application
-- Store all usage records locally in SQLite at `%LOCALAPPDATA%\ScreenTime\screen_time.db`
+- Store usage records and AI reports locally in SQLite at `%LOCALAPPDATA%\ScreenTime\screen_time.db`
 
-> AI reports require a user-provided DeepSeek API key. Regular usage tracking works without an internet connection.
+> AI reports require a user-provided DeepSeek or OpenAI API key; the prompt can be edited at `%LOCALAPPDATA%\ScreenTime\prompt.txt`. Regular usage tracking works without an internet connection.
+> Christmas bar assets are embedded in the executable; source files live in `Illustrations/`.
 
 ### System requirements
 
@@ -174,7 +183,10 @@ See [installer/msix/README.md](installer/msix/README.md) for MSIX identity, sign
 ```text
 core/           Tracking, database, startup, and AI reporting
 ui/             Main window, charts, themes, and localization
+Illustrations/  Christmas theme assets (embedded via resources.qrc)
 installer/      Inno Setup and MSIX manifests
 deploy-scripts/ Build and packaging scripts
 screenshots/    README screenshots
 ```
+
+See [界面实现文档.md](界面实现文档.md) for UI implementation details.

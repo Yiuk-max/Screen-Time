@@ -90,6 +90,10 @@ private:
   QVector<QPair<QString, int>> m_displayedAppStats;
   QVector<int> m_dailyMinutesByHour;
   QMap<int, QVector<QPair<QString, int>>> m_dailyTopAppsByHour;
+  // 素材柱主题的日报：24 小时合并成 8 个三小时桶。
+  QVector<int> m_dailyMinutesByGroup;
+  QVector<int> m_dailyBarMinutesByGroup;
+  QMap<int, QVector<QPair<QString, int>>> m_dailyTopAppsByGroup;
   QVector<int> m_weeklyMinutesByDay;
   QMap<int, QVector<QPair<QString, int>>> m_weeklyTopAppsByDay;
   QMap<QString, QIcon> m_appIconByName;

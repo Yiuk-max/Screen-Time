@@ -141,6 +141,10 @@ const TranslationEntry kEntries[] = {
     {"theme.alum.desc", "芡食白 · 青矾绿", "Gorgon · Alum Green", "芡食白 · 青礬綠", "Гургон · Зағи сабз", "गोर्गन · फिटकरी हरा", "Горгон · Галуновий зелений", "Gorgone · Alaungrün", "Gorgone · Vert alun", "Gorgon · Aluingroen"},
     {"theme.plum", "紫幽兰", "Violet Orchid", "紫幽蘭", "Орхидеяи бунафш", "बैंगनी ऑर्किड", "Фіолетова орхідея", "Violette Orchidee", "Orchidée violette", "Violette orchidee"},
     {"theme.plum.desc", "烟雨白 · 紫幽兰", "Misty Rain · Violet Orchid", "煙雨白 · 紫幽蘭", "Борони туман · Орхидеяи бунафш", "धुंधली वर्षा · बैंगनी ऑर्किड", "Туманний дощ · Фіолетова орхідея", "Nieselregen · Violette Orchidee", "Pluie brumeuse · Orchidée violette", "Motregen · Violette orchidee"},
+    {"theme.christmas-village", "圣诞小镇", "Christmas Village", "聖誕小鎮", "Деҳаи Мавлуди Исо", "क्रिसमस विलेज", "Різдвяне село", "Weihnachtsdorf", "Village de Noël", "Kerstmisdorp"},
+    {"theme.christmas-village.desc", "圣诞红 · 松针绿 · 奶油白", "Christmas Red · Pine Green · Cream White", "聖誕紅 · 松針綠 · 奶油白", "Сурхи Мавлуд · Сабзи коҷ · Сафеди қаймоқ", "क्रिसमस लाल · चीड़ हरा · क्रीम सफ़ेद", "Різдвяний червоний · Сосновий зелений · Кремовий білий", "Weihnachtsrot · Tannengrün · Cremeweiß", "Rouge de Noël · Vert sapin · Blanc crème", "Kerstrood · Dennen groen · Crèmewit"},
+    {"theme.christmas", "圣诞", "Christmas", "聖誕", "Мавлуди Исо", "क्रिसमस", "Різдво", "Weihnachten", "Noël", "Kerstmis"},
+    {"theme.christmas.desc", "圣诞红 · 松针绿 · 奶油白", "Christmas Red · Pine Green · Cream White", "聖誕紅 · 松針綠 · 奶油白", "Сурхи Мавлуд · Сабзи коҷ · Сафеди қаймоқ", "क्रिसमस लाल · चीड़ हरा · क्रीम सफ़ेद", "Різдвяний червоний · Сосновий зелений · Кремовий білий", "Weihnachtsrot · Tannengrün · Cremeweiß", "Rouge de Noël · Vert sapin · Blanc crème", "Kerstrood · Dennen groen · Crèmewit"},
 
     {"accent.theme", "跟随主题", "Theme default", "跟隨主題", "Пешфарзи мавзӯъ", "थीम डिफ़ॉल्ट", "За темою", "Designstandard", "Par défaut", "Standaard"},
     {"accent.purple", "紫色", "Purple", "紫色", "Бунафш", "बैंगनी", "Фіолетовий", "Lila", "Violet", "Paars"},

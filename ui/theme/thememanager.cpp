@@ -90,6 +90,49 @@ ThemePalette makePaperTheme(const QColor &paper, const QColor &ink)
     return p;
 }
 
+// 圣诞主题色板：圣诞小镇 / 圣诞 两份主题共用同一套颜色。
+ThemePalette makeChristmasPalette()
+{
+    ThemePalette p;
+    p.dark = false;
+
+    // 背景
+    p.background = QColor(QStringLiteral("#F7F0E7"));
+    p.sidebar = QColor(QStringLiteral("#EFE3D8"));
+    p.surface = QColor(QStringLiteral("#FFFCF7"));
+    p.elevatedSurface = QColor(QStringLiteral("#FFFFFF"));
+
+    // 文字
+    p.textPrimary = QColor(QStringLiteral("#49342F"));
+    p.textSecondary = QColor(QStringLiteral("#806B61"));
+    p.textMuted = QColor(QStringLiteral("#A7958B"));
+
+    // 线条
+    p.border = QColor(QStringLiteral("#E7D3C7"));
+    p.divider = QColor(QStringLiteral("#EADFD5"));
+
+    // 强调色
+    p.accent.accent = QColor(QStringLiteral("#A61925"));
+    p.accent.accentHover = QColor(QStringLiteral("#BD2935"));
+    p.accent.accentPressed = QColor(QStringLiteral("#80131D"));
+    p.accent.accentText = QColor(QStringLiteral("#FFFFFF"));
+    p.accent.gradientEnd = QColor(QStringLiteral("#D04445"));
+
+    // 状态色
+    p.success = QColor(QStringLiteral("#246B45"));
+    p.warning = QColor(QStringLiteral("#C58A36"));
+    p.error = QColor(QStringLiteral("#B32632"));
+    p.info = QColor(QStringLiteral("#668FA5"));
+
+    // 链接与图表（图表/进度条主色用松针绿）
+    p.link = QColor(QStringLiteral("#A61925"));
+    p.linkHover = QColor(QStringLiteral("#BD2935"));
+    p.chartBar = QColor(QStringLiteral("#246B45"));
+    p.chartBarEnd = QColor(QStringLiteral("#47976A"));
+
+    return p;
+}
+
 QVector<ThemeDefinition> builtinThemes()
 {
     QVector<ThemeDefinition> themes;
@@ -136,6 +179,25 @@ QVector<ThemeDefinition> builtinThemes()
         def.name = entry.name;
         def.description = entry.description;
         def.palette = makePaperTheme(QColor(entry.paper), QColor(entry.ink));
+        themes.append(def);
+    }
+
+    // ── 圣诞小镇 / 圣诞：同一套圣诞色板的两个主题 ──────────
+    {
+        ThemeDefinition def;
+        def.id = QStringLiteral("christmas-village");
+        def.name = QStringLiteral("圣诞小镇");
+        def.description = QStringLiteral("圣诞红 · 松针绿 · 奶油白");
+        def.barAssetSet = QStringLiteral("christmas");
+        def.palette = makeChristmasPalette();
+        themes.append(def);
+    }
+    {
+        ThemeDefinition def;
+        def.id = QStringLiteral("christmas");
+        def.name = QStringLiteral("圣诞");
+        def.description = QStringLiteral("圣诞红 · 松针绿 · 奶油白");
+        def.palette = makeChristmasPalette();
         themes.append(def);
     }
 

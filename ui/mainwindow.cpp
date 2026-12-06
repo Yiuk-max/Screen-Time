@@ -898,6 +898,13 @@ void MainWindow::onThemeChanged(const Theme &theme) {
 
   // 图标颜色需要按主题重新渲染。
   refreshIcons(theme);
+
+  // 素材柱主题的日报是 12 桶，实色主题是 24 桶，切换主题后需要重设图表数据。
+  if (m_dailyButton && m_dailyButton->isChecked()) {
+    updateDailyChartAndSummary();
+  } else if (m_weeklyButton && m_weeklyButton->isChecked()) {
+    updateWeeklySummary();
+  }
 }
 
 void MainWindow::refreshIcons(const Theme &theme) {
@@ -1173,6 +1180,41 @@ void MainWindow::refreshUsageData() {
     }
   }
 
+  // 素材柱主题的日报：24 小时合并成 8 个三小时桶。
+  // 柱高用三小时平均值，tooltip 仍显示三小时合计；缺失小时按 0 算。
+  m_dailyMinutesByGroup = QVector<int>(8, 0);
+  m_dailyBarMinutesByGroup = QVector<int>(8, 0);
+  m_dailyTopAppsByGroup.clear();
+  for (int i = 0; i < 8; ++i) {
+    const int startHour = i * 3;
+    int totalSeconds = 0;
+    QHash<QString, int> mergedSeconds;
+    for (int offset = 0; offset < 3; ++offset) {
+      const int hour = startHour + offset;
+      totalSeconds += dailySecondsByHour.value(hour, 0);
+      const QHash<QString, int> apps = dailyAppSecondsByHour.value(hour);
+      for (auto it = apps.cbegin(); it != apps.cend(); ++it) {
+        mergedSeconds[it.key()] += it.value();
+      }
+    }
+
+    m_dailyMinutesByGroup[i] = totalSeconds / 60;
+    m_dailyBarMinutesByGroup[i] = qRound(totalSeconds / 180.0);
+
+    QVector<QPair<QString, int>> list;
+    for (auto it = mergedSeconds.cbegin(); it != mergedSeconds.cend(); ++it) {
+      list.append({it.key(), it.value() / 60});
+    }
+    std::sort(list.begin(), list.end(),
+              [](const auto &a, const auto &b) { return a.second > b.second; });
+    if (list.size() > 3) {
+      list.resize(3);
+    }
+    if (!list.isEmpty()) {
+      m_dailyTopAppsByGroup[i] = list;
+    }
+  }
+
   m_dailyAppStats.clear();
   for (auto it = dailyAppSeconds.cbegin(); it != dailyAppSeconds.cend(); ++it) {
     m_dailyAppStats.append({it.key(), it.value()});
@@ -1210,13 +1252,24 @@ void MainWindow::updateDailyChartAndSummary() {
                                            m_dailyMinutesByHour.cend(), 0);
   m_primaryStatLabel->setText(
       i18n("stat.today_total").arg(formatDuration(totalMinutes * 60)));
+
+  const bool illustrated =
+      !ThemeManager::instance().theme().barAssetSet.isEmpty();
+  const QVector<int> &minutes =
+      illustrated ? m_dailyMinutesByGroup : m_dailyMinutesByHour;
+  const QVector<int> &barMinutes =
+      illustrated ? m_dailyBarMinutesByGroup : m_dailyMinutesByHour;
+  const auto &topApps =
+      illustrated ? m_dailyTopAppsByGroup : m_dailyTopAppsByHour;
+  const int hoursPerBucket = illustrated ? 3 : 1;
+
   QStringList hourLabels;
-  for (int i = 0; i < 24; ++i) {
-    hourLabels.append(i18n("hour.label").arg(i));
+  for (int i = 0; i < minutes.size(); ++i) {
+    hourLabels.append(i18n("hour.label").arg(i * hoursPerBucket));
   }
-  m_hourlyChartWidget->setChartData(m_dailyMinutesByHour, hourLabels,
-                                    m_dailyTopAppsByHour, m_appIconByName, true,
-                                    60, 30);
+  m_hourlyChartWidget->setChartData(minutes, hourLabels, topApps,
+                                    m_appIconByName, true, 60, 30,
+                                    hoursPerBucket, barMinutes);
 }
 
 void MainWindow::updateWeeklySummary() {

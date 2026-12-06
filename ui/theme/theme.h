@@ -216,6 +216,8 @@ struct Theme {
     QString name;
     QString description;
     bool dark = true;
+    // 非空时启用相应的素材柱（例如 "christmas"）；为空则使用实色柱。
+    QString barAssetSet;
     ColorTokens colors;
     DesignTokens design;
 };
@@ -225,6 +227,7 @@ struct ThemeDefinition {
     QString id;
     QString name;
     QString description;
+    QString barAssetSet;
     ThemePalette palette;
     DesignTokens design;
 };

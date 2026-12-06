@@ -32,6 +32,8 @@ qt_add_executable(ScreenTime
     core/tracker.h
     ui/aireportpage.cpp
     ui/aireportpage.h
+    ui/barrenderer.cpp
+    ui/barrenderer.h
     ui/fluenttoggleswitch.cpp
     ui/fluenttoggleswitch.h
     ui/hourlychartwidget.cpp
