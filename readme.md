@@ -22,6 +22,12 @@
 
 ![每日统计与时段详情](./screenshots/usage-daily-hover.png)
 
+#### 主题与强调色
+
+![浅色主题 · 每日统计](./screenshots/usage-daily-light.png)
+
+![浅色主题 + 紫色强调色](./screenshots/usage-daily-accent.png)
+
 #### 设置与 AI 报告
 
 ![设置与 AI 配置](./screenshots/setting.png)
@@ -112,6 +118,12 @@ Screen Time is a Windows usage tracker built with Qt 6. It records foreground ap
 ![Christmas Village theme · weekly usage](./screenshots/usage-weekly.png)
 
 ![Daily usage with hourly details](./screenshots/usage-daily-hover.png)
+
+#### Themes and accent colors
+
+![Light theme · daily usage](./screenshots/usage-daily-light.png)
+
+![Light theme with purple accent](./screenshots/usage-daily-accent.png)
 
 #### Settings and AI reports
 
