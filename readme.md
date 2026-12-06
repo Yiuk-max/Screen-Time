@@ -18,15 +18,15 @@
 
 #### 使用统计
 
-![主界面](./screenshots/mainwindow.png)
+![圣诞小镇主题 · 近七天使用统计](./screenshots/usage-weekly.png)
 
-![悬浮查看时段详情](./screenshots/mainwindow2.png)
+![每日统计与时段详情](./screenshots/usage-daily-hover.png)
 
 #### 设置与 AI 报告
 
-![设置](./screenshots/setting.png)
+![设置与 AI 配置](./screenshots/setting.png)
 
-![AI 使用报告](./screenshots/report.png)
+![AI 使用报告（可展开）](./screenshots/report.png)
 
 ### 功能
 
@@ -109,15 +109,15 @@ Screen Time is a Windows usage tracker built with Qt 6. It records foreground ap
 
 #### Usage statistics
 
-![Main window](./screenshots/mainwindow.png)
+![Christmas Village theme · weekly usage](./screenshots/usage-weekly.png)
 
-![Hourly details on hover](./screenshots/mainwindow2.png)
+![Daily usage with hourly details](./screenshots/usage-daily-hover.png)
 
 #### Settings and AI reports
 
-![Settings](./screenshots/setting.png)
+![Settings and AI configuration](./screenshots/setting.png)
 
-![AI usage report](./screenshots/report.png)
+![AI usage report with expandable cards](./screenshots/report.png)
 
 ### Features
 
