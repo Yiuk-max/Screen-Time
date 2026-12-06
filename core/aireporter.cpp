@@ -319,7 +319,9 @@ void AIReporter::generateReport(AIReportKind kind,
     requestBody[QStringLiteral("model")] = m_model;
     requestBody[QStringLiteral("messages")] = messages;
     requestBody[QStringLiteral("temperature")] = 0.7;
-    requestBody[QStringLiteral("max_tokens")] = 4096;
+    // deepseek-flash 是推理模型，reasoning_content 也计入 max_tokens；
+    // 预算太小会导致推理耗尽额度、content 为空（finish_reason=length）。
+    requestBody[QStringLiteral("max_tokens")] = 32768;
 
     // 发送 HTTP POST 请求到 AI
     QNetworkRequest request{QUrl(m_apiEndpoint)};
@@ -339,16 +341,30 @@ void AIReporter::onReplyFinished()
         return;
     }
 
-    if (m_currentReply->error() != QNetworkReply::NoError) {
-        emit reportFailed(m_currentReply->errorString());
-        m_currentReply->deleteLater();
-        m_currentReply = nullptr;
+    QNetworkReply *reply = m_currentReply;
+    m_currentReply = nullptr;
+    const QByteArray data = reply->readAll();
+    const QNetworkReply::NetworkError errorCode = reply->error();
+    const QString errorText = reply->errorString();
+    reply->deleteLater();
+
+    if (errorCode != QNetworkReply::NoError) {
+        // HTTP 层的错误（如 401/402/429）也会带 JSON 响应体，
+        // 优先展示服务端的 message，避免只看到 "Host requires authentication" 这类笼统提示。
+        QString message = errorText;
+        const QJsonDocument errorDoc = QJsonDocument::fromJson(data);
+        if (errorDoc.isObject()) {
+            const QJsonObject errObj =
+                errorDoc.object().value(QStringLiteral("error")).toObject();
+            const QString serverMessage =
+                errObj.value(QStringLiteral("message")).toString();
+            if (!serverMessage.isEmpty()) {
+                message = serverMessage;
+            }
+        }
+        emit reportFailed(message);
         return;
     }
-
-    const QByteArray data = m_currentReply->readAll();
-    m_currentReply->deleteLater();
-    m_currentReply = nullptr;
 
     // 解析 JSON 响应 + 错误处理--------------------------
     QJsonParseError error;
@@ -375,9 +391,13 @@ void AIReporter::onReplyFinished()
     const QJsonObject choice = choices.first().toObject();//只保留第一个结果
     const QJsonObject message = choice.value(QStringLiteral("message")).toObject();
     const QString content = message.value(QStringLiteral("content")).toString();
+    const QString finishReason = choice.value(QStringLiteral("finish_reason")).toString();
 
     if (content.isEmpty()) {
-        emit reportFailed(i18n("error.empty_content"));
+        // 推理模型可能把 max_tokens 全部消耗在 reasoning_content 上。
+        emit reportFailed(finishReason == QStringLiteral("length")
+                              ? i18n("error.output_truncated")
+                              : i18n("error.empty_content"));
         return;
     }
 

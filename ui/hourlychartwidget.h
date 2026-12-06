@@ -1,5 +1,4 @@
-#ifndef HOURLYCHARTWIDGET_H
-#define HOURLYCHARTWIDGET_H
+#pragma once
 
 #include <QMap>
 #include <QIcon>
@@ -43,5 +42,3 @@ private:
     int m_fixedMaxMinutes = -1;
     int m_tickIntervalMinutes = 30;
 };
-
-#endif // HOURLYCHARTWIDGET_H

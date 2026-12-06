@@ -1,5 +1,4 @@
-#ifndef MAINWINDOW_H
-#define MAINWINDOW_H
+#pragma once
 
 #include <QIcon>
 #include <QMainWindow>
@@ -58,7 +57,6 @@ private:
   bool setAutoStartEnabled(bool enabled) const;
   QString startupLaunchMode() const;
   void setStartupLaunchMode(const QString &mode) const;
-  void applySidebarMode(bool expanded);
   void clampUsageSplitter();
   void onThemeChanged(const Theme &theme);
   void refreshIcons(const Theme &theme);
@@ -81,7 +79,6 @@ private:
   QPushButton *m_homeButton = nullptr;
   QPushButton *m_aiReportButton = nullptr;
   QPushButton *m_settingsButton = nullptr;
-  QPushButton *m_sidebarToggleButton = nullptr;
   FluentToggleSwitch *m_autoStartSwitch = nullptr;
   QComboBox *m_startupModeCombo = nullptr;
   QLabel *m_primaryStatLabel = nullptr;
@@ -95,7 +92,6 @@ private:
   QMap<int, QVector<QPair<QString, int>>> m_weeklyTopAppsByDay;
   QMap<QString, QIcon> m_appIconByName;
   QMap<QString, QString> m_appPathByName;
-  bool m_sidebarExpanded = true;
   Theme m_theme;
 
   QFrame *m_chartPanel = nullptr;
@@ -118,5 +114,3 @@ private:
   FluentToggleSwitch *m_aiReportEnabledSwitch = nullptr;
   QLineEdit *m_deepseekApiKeyEdit = nullptr;
 };
-
-#endif // MAINWINDOW_H

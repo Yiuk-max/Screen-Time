@@ -1,5 +1,4 @@
-#ifndef I18N_TRANSLATIONMANAGER_H
-#define I18N_TRANSLATIONMANAGER_H
+#pragma once
 
 #include <QHash>
 #include <QObject>
@@ -68,5 +67,3 @@ void i18nSetToolTip(QWidget *widget, const char *key);
 
 // 遍历子树，根据 i18nKey / i18nTooltipKey 属性重新设置文本（语言切换时调用）。
 void i18nRetranslate(QWidget *root);
-
-#endif // I18N_TRANSLATIONMANAGER_H

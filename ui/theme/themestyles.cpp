@@ -175,17 +175,6 @@ QWidget#sidebar {
     border: none;
     border-right: %borderWidth%px solid %border%;
 }
-QPushButton#sidebarToggle {
-    color: %textPrimary%;
-    background-color: %surface%;
-    border: %borderWidth%px solid %border%;
-    border-radius: %radiusCircle%px;
-    padding: 0;
-}
-QPushButton#sidebarToggle:hover {
-    background-color: %surfaceHover%;
-    color: %textPrimary%;
-}
 QPushButton#navButton {
     color: %textSecondary%;
     background-color: transparent;
@@ -193,14 +182,6 @@ QPushButton#navButton {
     border-left: %accentBarWidth%px solid transparent;
     border-radius: %radiusMd%px;
     font-size: %fontSizeMd%px;
-    padding: 0;
-}
-QPushButton#navButton[sidebarExpanded="true"] {
-    text-align: left;
-    padding-left: %spaceMd%px;
-    padding-right: %spaceSm%px;
-}
-QPushButton#navButton[sidebarExpanded="false"] {
     text-align: center;
     padding: 0;
 }
@@ -535,11 +516,6 @@ QLabel#pageTitle {
     font-size: %fontSizeXl%px;
     font-weight: %weightSemiBold%;
     color: %textPrimary%;
-}
-QLabel#aiReportSubtitle {
-    color: %textMuted%;
-    font-size: 13px;
-    margin-bottom: 4px;
 }
 QLabel#aiReportStatus {
     color: %textMuted%;

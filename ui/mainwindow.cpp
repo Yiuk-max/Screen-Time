@@ -21,7 +21,6 @@
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
-#include <QEasingCurve>
 #include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
@@ -33,7 +32,6 @@
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QPainter>
-#include <QPropertyAnimation>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSize>
@@ -81,13 +79,6 @@ const char *kShareIconSvg = R"SVG(
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <path fill="currentColor" d="M14 3a1 1 0 1 0 0 2h3.59l-7.3 7.3a1 1 0 1 0 1.42 1.4L19 6.41V10a1 1 0 1 0 2 0V4a1 1 0 0 0-1-1h-6Z"/>
   <path fill="currentColor" d="M6 5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5a1 1 0 1 0-2 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5a1 1 0 1 0 0-2H6Z"/>
-</svg>
-)SVG";
-
-// 汉堡菜单：三条横线，用于侧边栏展开/折叠按钮。
-const char *kMenuIconSvg = R"SVG(
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <path fill="currentColor" d="M4 6h16v2.2H4V6zm0 4.9h16v2.2H4v-2.2zm0 4.9h16V18H4v-2.2z"/>
 </svg>
 )SVG";
 
@@ -178,26 +169,21 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
 
   m_leftSidebar = new QWidget(central);
   m_leftSidebar->setObjectName(QStringLiteral("sidebar"));
-  m_leftSidebar->setFixedWidth(190);
+  const DesignTokens design = ThemeManager::instance().theme().design;
+  const int navWidth = design.navButtonWidthCollapsed;
+  const int navHeight = design.navButtonHeight;
+  m_leftSidebar->setFixedWidth(design.sidebarCollapsedWidth);
   auto *sidebarLayout = new QVBoxLayout(m_leftSidebar);
   sidebarLayout->setContentsMargins(8, 8, 8, 8);
   sidebarLayout->setSpacing(8);
 
-  m_sidebarToggleButton = new QPushButton(m_leftSidebar);
-  m_sidebarToggleButton->setObjectName(QStringLiteral("sidebarToggle"));
-  m_sidebarToggleButton->setFixedSize(40, 40);
-  m_sidebarToggleButton->setCursor(Qt::PointingHandCursor);
-  i18nSetToolTip(m_sidebarToggleButton, "tooltip.expand");
-  sidebarLayout->addWidget(m_sidebarToggleButton, 0,
-                           Qt::AlignLeft | Qt::AlignTop);
-
   // --- 主页按钮（最上方） ---
   m_homeButton = new QPushButton(m_leftSidebar);
   m_homeButton->setObjectName(QStringLiteral("navButton"));
-  m_homeButton->setFixedSize(174, 44);
+  m_homeButton->setFixedSize(navWidth, navHeight);
   m_homeButton->setCheckable(true);
-  m_homeButton->setText(QStringLiteral("  ") + i18n("nav.home"));
-  sidebarLayout->addWidget(m_homeButton, 0, Qt::AlignLeft);
+  i18nSetToolTip(m_homeButton, "tooltip.home");
+  sidebarLayout->addWidget(m_homeButton, 0, Qt::AlignHCenter);
 
   connect(m_homeButton, &QPushButton::clicked, this, [this]() {
     m_homeButton->setChecked(true);
@@ -211,10 +197,10 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
   // --- 分析报告按钮（主页下方） ---
   m_aiReportButton = new QPushButton(m_leftSidebar);
   m_aiReportButton->setObjectName(QStringLiteral("navButton"));
-  m_aiReportButton->setFixedSize(174, 44);
+  m_aiReportButton->setFixedSize(navWidth, navHeight);
   m_aiReportButton->setCheckable(true);
-  m_aiReportButton->setText(QStringLiteral("  ") + i18n("nav.report"));
-  sidebarLayout->addWidget(m_aiReportButton, 0, Qt::AlignLeft);
+  i18nSetToolTip(m_aiReportButton, "tooltip.report");
+  sidebarLayout->addWidget(m_aiReportButton, 0, Qt::AlignHCenter);
 
   connect(m_aiReportButton, &QPushButton::clicked, this, [this]() {
     m_aiReportButton->setChecked(true);
@@ -230,11 +216,11 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
   // --- 设置按钮（侧边最下面） ---
   m_settingsButton = new QPushButton(m_leftSidebar);
   m_settingsButton->setObjectName(QStringLiteral("navButton"));
-  m_settingsButton->setFixedSize(176, 48);
+  m_settingsButton->setFixedSize(navWidth, navHeight);
   m_settingsButton->setCheckable(true);
-  m_settingsButton->setText(QStringLiteral("  ") + i18n("nav.settings"));
+  i18nSetToolTip(m_settingsButton, "tooltip.settings");
   sidebarLayout->addWidget(m_settingsButton, 0,
-                           Qt::AlignLeft | Qt::AlignBottom);
+                           Qt::AlignHCenter | Qt::AlignBottom);
 
   connect(m_settingsButton, &QPushButton::clicked, this, [this]() {
     m_settingsButton->setChecked(true);
@@ -272,10 +258,6 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
               m_aiReportButton->setChecked(false);
             }
           });
-  connect(m_sidebarToggleButton, &QPushButton::clicked, this,
-          [this]() { applySidebarMode(!m_sidebarExpanded); });
-
-  applySidebarMode(false);
   m_contentStack->setCurrentIndex(0);
   setupTrayIcon();
 
@@ -846,12 +828,6 @@ void MainWindow::refreshIcons(const Theme &theme) {
         QString::fromUtf8(kShareIconSvg), theme.colors.link, iconSize));
     m_shareButton->setIconSize(iconSize);
   }
-  if (m_sidebarToggleButton) {
-    m_sidebarToggleButton->setIcon(
-        ThemeStyles::svgIcon(QString::fromUtf8(kMenuIconSvg),
-                             theme.colors.textPrimary, QSize(20, 20)));
-    m_sidebarToggleButton->setIconSize(QSize(20, 20));
-  }
 }
 
 void MainWindow::rebuildThemeCombo() {
@@ -939,7 +915,6 @@ void MainWindow::retranslateUi() {
   if (m_quitAction) {
     m_quitAction->setText(i18n("tray.quit"));
   }
-  applySidebarMode(m_sidebarExpanded);
   if (m_dailyButton && m_dailyButton->isChecked()) {
     updateDailyChartAndSummary();
   } else {
@@ -1289,101 +1264,6 @@ void MainWindow::closeEvent(QCloseEvent *event) {
   // 点击关闭按钮时最小化到托盘，而不是退出
   event->ignore();
   hideToTray();
-}
-
-void MainWindow::applySidebarMode(bool expanded) {
-  m_sidebarExpanded = expanded;
-  if (!m_leftSidebar || !m_settingsButton || !m_sidebarToggleButton) {
-    return;
-  }
-
-  const DesignTokens design = ThemeManager::instance().theme().design;
-  const int targetWidth =
-      expanded ? design.sidebarExpandedWidth : design.sidebarCollapsedWidth;
-
-  // Animate sidebar width with OutCubic easing
-  auto *anim = new QPropertyAnimation(m_leftSidebar, "minimumWidth", this);
-  anim->setDuration(design.animNormalMs);
-  anim->setStartValue(m_leftSidebar->width());
-  anim->setEndValue(targetWidth);
-  anim->setEasingCurve(QEasingCurve::OutCubic);
-
-  auto *animMax = new QPropertyAnimation(m_leftSidebar, "maximumWidth", this);
-  animMax->setDuration(design.animNormalMs);
-  animMax->setStartValue(m_leftSidebar->maximumWidth());
-  animMax->setEndValue(targetWidth);
-  animMax->setEasingCurve(QEasingCurve::OutCubic);
-
-  connect(
-      anim, &QPropertyAnimation::finished, this, [this, expanded, design]() {
-        m_leftSidebar->setFixedWidth(expanded ? design.sidebarExpandedWidth
-                                              : design.sidebarCollapsedWidth);
-
-        const int expandedW = design.navButtonWidthExpanded;
-        const int collapsedW = design.navButtonWidthCollapsed;
-        const int buttonH = design.navButtonHeight;
-
-        const auto clearTooltip = [](QWidget *w) {
-          if (!w) {
-            return;
-          }
-          w->setProperty("i18nTooltipKey", QVariant());
-          w->setToolTip(QString());
-        };
-
-        if (expanded) {
-          m_settingsButton->setFixedSize(expandedW, buttonH);
-          m_settingsButton->setText(QStringLiteral("  ") +
-                                    i18n("nav.settings"));
-          if (m_homeButton) {
-            m_homeButton->setFixedSize(expandedW, buttonH);
-            m_homeButton->setText(QStringLiteral("  ") + i18n("nav.home"));
-          }
-          if (m_aiReportButton) {
-            m_aiReportButton->setFixedSize(expandedW, buttonH);
-            m_aiReportButton->setText(QStringLiteral("  ") +
-                                      i18n("nav.report"));
-          }
-          for (QPushButton *button :
-               {m_settingsButton, m_homeButton, m_aiReportButton}) {
-            if (!button) {
-              continue;
-            }
-            button->setProperty("sidebarExpanded", true);
-            ThemeManager::instance().repolish(button);
-          }
-          clearTooltip(m_homeButton);
-          clearTooltip(m_aiReportButton);
-          clearTooltip(m_sidebarToggleButton);
-          clearTooltip(m_settingsButton);
-        } else {
-          m_settingsButton->setFixedSize(collapsedW, buttonH);
-          m_settingsButton->setText(QString());
-          for (QPushButton *button :
-               {m_settingsButton, m_homeButton, m_aiReportButton}) {
-            if (!button) {
-              continue;
-            }
-            button->setProperty("sidebarExpanded", false);
-            ThemeManager::instance().repolish(button);
-          }
-          if (m_homeButton) {
-            m_homeButton->setFixedSize(collapsedW, buttonH);
-            m_homeButton->setText(QString());
-            i18nSetToolTip(m_homeButton, "tooltip.home");
-          }
-          if (m_aiReportButton) {
-            m_aiReportButton->setFixedSize(collapsedW, buttonH);
-            m_aiReportButton->setText(QString());
-            i18nSetToolTip(m_aiReportButton, "tooltip.report");
-          }
-          i18nSetToolTip(m_sidebarToggleButton, "tooltip.expand");
-          i18nSetToolTip(m_settingsButton, "tooltip.settings");
-        }
-      });
-
-  anim->start(QAbstractAnimation::DeleteWhenStopped);
-  animMax->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 void MainWindow::clampUsageSplitter() {

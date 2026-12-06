@@ -1,5 +1,4 @@
-#ifndef FLUENTTOGGLESWITCH_H
-#define FLUENTTOGGLESWITCH_H
+#pragma once
 
 #include <QAbstractButton>
 #include <QPropertyAnimation>
@@ -39,5 +38,3 @@ private:
     double m_thumbPos = 0.0;  // 0.0 = left, 1.0 = right
     bool m_checked = false;
 };
-
-#endif // FLUENTTOGGLESWITCH_H
