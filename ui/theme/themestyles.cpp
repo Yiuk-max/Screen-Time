@@ -10,8 +10,8 @@
 
 namespace {
 
-// 把主题色的下拉箭头写入临时文件，供 QSS 的 url() 引用。
-// 原生样式在深色背景下常常画不出箭头，用主题色自绘可保证可见。
+// 把主题色的下拉箭头写入临时文件，供 QSS 的 url() 引用
+// 原生样式在深色背景下常常画不出箭头，用主题色自绘可保证可见
 QString comboArrowPath(const QColor &color)
 {
     QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
@@ -648,4 +648,4 @@ QIcon svgIcon(const QString &svgTemplate, const QColor &color, const QSize &size
     return QIcon(pixmap);
 }
 
-} // namespace ThemeStyles
+} 

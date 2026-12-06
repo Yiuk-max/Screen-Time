@@ -1,6 +1,4 @@
-#ifndef THEME_THEME_H
-#define THEME_THEME_H
-
+#pragma once
 #include <QColor>
 #include <QString>
 
@@ -178,9 +176,8 @@ struct ColorTokens {
 // ═══════════════════════════════════════════════════════════════════
 //  Theme Palette
 //
-//  主题作者只需要填写这一套「原始」颜色 Token，其余派生 Token
-//  （hover、soft、chart track、scroll 等）由 buildColorTokens 统一
-//  计算，保证所有主题视觉一致。
+//  主题只需要填写这一套颜色 Token，其余派生 Token
+//  （hover、soft、chart track、scroll 等）由 buildColorTokens 统一计算
 // ═══════════════════════════════════════════════════════════════════
 struct ThemePalette {
     bool dark = true;
@@ -248,4 +245,4 @@ ColorTokens buildColorTokens(const ThemePalette &palette, const DesignTokens &de
 Theme buildTheme(const ThemeDefinition &definition,
                  const AccentPalette *accentOverride = nullptr);
 
-#endif // THEME_THEME_H
+

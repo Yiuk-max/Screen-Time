@@ -14,12 +14,12 @@
 
 int main(int argc, char *argv[]) {
 #ifdef Q_OS_WIN
-  // WinRT startup toggle helper: exits immediately without creating any Qt
-  // objects, so a faulty StartupTask activation cannot crash the main app.
+  // WinRT 启动切换助手，立即退出
+  // 因此，启动任务激活错误无法导致主应用崩溃
   {
     const QString commandLine = QString::fromWCharArray(GetCommandLineW());
     const QString flag = QStringLiteral("--winrt-helper");
-    const int pos = commandLine.indexOf(flag);
+    const int pos = commandLine.indexOf(flag);//--winrt-helper索引位置
     if (pos >= 0) {
       const QString rest = commandLine.mid(pos + flag.size()).trimmed();
       const int space = rest.indexOf(QLatin1Char(' '));
@@ -34,8 +34,7 @@ int main(int argc, char *argv[]) {
   app.setApplicationName(QStringLiteral("ScreenTime"));
   app.setQuitOnLastWindowClosed(false);
 
-  // Capture the launch origin before heavy initialization; the system process
-  // that starts the MSIX StartupTask may be short-lived.
+  // 在进行大量初始化之前捕获启动来源；启动 MSIX StartupTask 的系统进程可能存在时间很短
   const bool launchedByAutoStart = StartupManager::launchedByAutoStart();
 
   ThemeManager::instance().applyTo(&app);
@@ -46,16 +45,14 @@ int main(int argc, char *argv[]) {
 
   Tracker tracker(&database);
   tracker.start();
-  QObject::connect(&app, &QCoreApplication::aboutToQuit, &tracker,
-                   &Tracker::stop);
+  QObject::connect(&app, &QCoreApplication::aboutToQuit, &tracker, &Tracker::stop);
 
   MainWindow window(&database);
-  QSettings settings(QStringLiteral("ScreenTime"),
-                     QStringLiteral("ScreenTime"));
-  const bool startInTray = launchedByAutoStart &&
-                           settings.value(QStringLiteral("startup/launch_mode"),
-                                          QStringLiteral("tray"))
-                                   .toString() == QStringLiteral("tray");
+  QSettings settings(QStringLiteral("ScreenTime"),QStringLiteral("ScreenTime"));
+  
+  // 如果是开机自启动 && 设置了开机自启动模式是托盘 就启动到托盘
+  const bool startInTray = launchedByAutoStart && settings.value(QStringLiteral("startup/launch_mode"),
+                                                  QStringLiteral("tray")).toString() == QStringLiteral("tray");
 
   if (startInTray) {
     window.hide();

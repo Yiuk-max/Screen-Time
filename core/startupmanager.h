@@ -1,5 +1,4 @@
-#ifndef STARTUPMANAGER_H
-#define STARTUPMANAGER_H
+#pragma once
 
 #include <QString>
 
@@ -18,4 +17,4 @@ private:
   StartupManager() = delete;
 };
 
-#endif 
+

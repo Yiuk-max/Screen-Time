@@ -38,6 +38,9 @@ constexpr int kHelperDisabled = 11;
 constexpr int kHelperDisabledByUser = 12;
 constexpr int kHelperDisabledByPolicy = 13;
 
+
+//parentProcessId + processImageName -> parentLooksLikeUserLaunch
+
 bool isPackaged()
 {   //区分是否是MSIX打包的应用程序，MSIX打包的应用程序会有一个PackageFullName
     UINT32 length = 0;
@@ -64,7 +67,7 @@ bool runHelperProcess(const QString &operation, DWORD *exitCode)
 
     PROCESS_INFORMATION processInfo;
     ZeroMemory(&processInfo, sizeof(processInfo));
-    //再启动一个自己，带 CREATE_NO_WINDOW（不弹黑窗口）
+    //再启动一个自己，带 CREATE_NO_WINDOW（不弹窗口）
     LPWSTR commandLineBuffer = command.empty() ? nullptr : &command[0];
     if (!CreateProcessW(nullptr, commandLineBuffer, nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                         nullptr, nullptr, &startupInfo, &processInfo)) {
@@ -84,10 +87,9 @@ bool runHelperProcess(const QString &operation, DWORD *exitCode)
     return true;
 }
 
-// MSIX StartupTask activation has no command-line marker and must not be
-// inspected through WinRT in the main Qt process. Infer it from the parent
-// process instead: interactive launches come from Explorer/Start Menu/terminals,
-// while StartupTask is launched by a system service such as sihost or svchost.
+// MSIX 启动任务激活没有命令行标记，不能通过主 Qt 进程中的 WinRT 来检查
+// 可以通过父进程来推断：交互式启动来自资源管理器/开始菜单/终端
+// 而启动任务是由系统服务（如 sihost 或 svchost）启动的。
 //MSIX 自启动没有命令行标记，倒推看（父进程）是谁
 DWORD parentProcessId()
 {
@@ -122,12 +124,13 @@ QString processImageName(DWORD pid)
         return QString();
     }
 
-    wchar_t buffer[MAX_PATH] = {0};
+    wchar_t buffer[MAX_PATH] = {0};//路径缓冲区
     DWORD size = MAX_PATH;
     QString name;
+    //查询指定进程的可执行文件完整路径
     if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
         name = QString::fromWCharArray(buffer);
-        const int slash = name.lastIndexOf(QLatin1Char('\\'));
+        const int slash = name.lastIndexOf(QLatin1Char('\\'));//截取名字
         if (slash >= 0) {
             name = name.mid(slash + 1);//找最后的文件名
         }
@@ -166,6 +169,7 @@ bool parentLooksLikeUserLaunch()
 } // namespace
 #endif // Q_OS_WIN
 
+//查询是否已经设置开机自启动
 bool StartupManager::isAutoStartEnabled()
 {
 #ifdef Q_OS_WIN
@@ -180,8 +184,7 @@ bool StartupManager::isAutoStartEnabled()
                 return false;
             }
         }
-        // The manifest declares the task enabled, so assume enabled if the
-        // isolated helper could not produce an answer.
+        // 清单声明任务已启用，因此假设已经启用
         return true;
     }
 
@@ -191,6 +194,7 @@ bool StartupManager::isAutoStartEnabled()
 #endif
 }
 
+//设置开机自启动
 bool StartupManager::setAutoStartEnabled(bool enabled)
 {
 #ifdef Q_OS_WIN
@@ -222,7 +226,7 @@ bool StartupManager::setAutoStartEnabled(bool enabled)
 
 bool StartupManager::launchedByAutoStart()
 {
-    if (QCoreApplication::arguments().contains(QStringLiteral("--autostart"))) {
+    if (QCoreApplication::arguments().contains(QStringLiteral("--autostart"))) {//启动参数包含--autostart
         return true;
     }
 
@@ -255,7 +259,7 @@ int StartupManager::runWinRtHelper(const QString &operation)
             case StartupTaskState::Enabled:
             case StartupTaskState::EnabledByPolicy:
                 return kHelperEnabled;
-            case StartupTaskState::DisabledByUser:
+            case StartupTaskState::DisabledByUser: 
                 return kHelperDisabledByUser;
             case StartupTaskState::DisabledByPolicy:
                 return kHelperDisabledByPolicy;
@@ -295,3 +299,15 @@ int StartupManager::runWinRtHelper(const QString &operation)
     return 0;
 #endif
 }
+/*MSIX 安装后进程带有 Package Identity，GetCurrentPackageFullName 能拿到包名；直接运行 exe 则返回
+ APPMODEL_ERROR_NO_PACKAGE。所有分支都靠它：
+
+ ┌──────────────────┬──────────────────────┬──────────────────────────────────────────────────────┐
+ │ 功能             │ 普通 exe              │ MSIX                                                 │
+ ├──────────────────┼──────────────────────┼──────────────────────────────────────────────────────┤
+ │ 读自启动状态      │ 读 HKCU\...\Run      │ WinRT StartupTask::GetAsync("ScreenTimeStartupTask") │
+ ├──────────────────┼──────────────────────┼──────────────────────────────────────────────────────┤
+ │ 开/关自启动       │ 写/删注册表 Run 项    │ WinRT RequestEnableAsync() / Disable()               │
+ ├──────────────────┼──────────────────────┼──────────────────────────────────────────────────────┤
+ │ 判断是否开机启动   │ 命令行有 --autostart │ 清单 windows.startupTask 无命令行标记，改看父进程       │
+ └──────────────────┴──────────────────────┴──────────────────────────────────────────────────────┘*/

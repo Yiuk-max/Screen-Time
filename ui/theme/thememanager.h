@@ -1,5 +1,4 @@
-#ifndef THEME_THEMEMANAGER_H
-#define THEME_THEMEMANAGER_H
+#pragma once
 
 #include <QObject>
 #include <QString>
@@ -78,5 +77,3 @@ private:
     AccentColor m_accent = AccentColor::Theme;
     QApplication *m_app = nullptr;
 };
-
-#endif // THEME_THEMEMANAGER_H

@@ -14,6 +14,29 @@
 #include <QUrl>
 #include <algorithm>
 
+
+/*namespace {
+    一个程序的记录的数据结构
+    秒到其它的时间格式转换
+    处理进程名字
+    使用类别分类
+    聚合进程使用时长
+    排序封装
+    时间分类
+    去掉md格式
+}
+AI报告的api URL和api key和模型选择和输出语言
+
+    生成报告、发送请求到AI的函数
+    处理AI返回的结果的函数
+    构建统计数据块的函数
+    构建比较数据块的函数
+    构建用户提示信息的函数
+    构建系统提示信息的函数
+    构建完整的请求体的函数
+    解析AI返回的JSON结果的函数
+    聚合零散数据的函数
+*/
 namespace {
 
 struct AppAggregate {
@@ -278,15 +301,15 @@ void AIReporter::generateReport(AIReportKind kind,
         return;
     }
 
-    const QString userPrompt = buildPrompt(kind, records, compareRecords);
+    const QString userPrompt = buildPrompt(kind, records, compareRecords);//周、日报报告格式
 
     QJsonObject systemMessage;
     systemMessage[QStringLiteral("role")] = QStringLiteral("system");
-    systemMessage[QStringLiteral("content")] = systemPromptForKind(kind);
+    systemMessage[QStringLiteral("content")] = systemPromptForKind(kind);//LLM 系统提示词
 
     QJsonObject userMessage;
     userMessage[QStringLiteral("role")] = QStringLiteral("user");
-    userMessage[QStringLiteral("content")] = userPrompt;
+    userMessage[QStringLiteral("content")] = userPrompt; //用户消息，数据和报告要求
 
     QJsonArray messages;
     messages.append(systemMessage);
@@ -295,14 +318,15 @@ void AIReporter::generateReport(AIReportKind kind,
     QJsonObject requestBody;
     requestBody[QStringLiteral("model")] = m_model;
     requestBody[QStringLiteral("messages")] = messages;
-    requestBody[QStringLiteral("temperature")] = 0.4;
+    requestBody[QStringLiteral("temperature")] = 0.7;
     requestBody[QStringLiteral("max_tokens")] = 4096;
 
+    // 发送 HTTP POST 请求到 AI
     QNetworkRequest request{QUrl(m_apiEndpoint)};
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Authorization", QStringLiteral("Bearer %1").arg(m_apiKey).toUtf8());
 
-    const QByteArray jsonData = QJsonDocument(requestBody).toJson();
+    const QByteArray jsonData = QJsonDocument(requestBody).toJson();//序列化
 
     m_currentReply = m_networkManager.post(request, jsonData);
     connect(m_currentReply, &QNetworkReply::finished, this, &AIReporter::onReplyFinished);
@@ -326,6 +350,7 @@ void AIReporter::onReplyFinished()
     m_currentReply->deleteLater();
     m_currentReply = nullptr;
 
+    // 解析 JSON 响应 + 错误处理--------------------------
     QJsonParseError error;
     const QJsonDocument doc = QJsonDocument::fromJson(data, &error);
     if (error.error != QJsonParseError::NoError) {
@@ -347,7 +372,7 @@ void AIReporter::onReplyFinished()
         return;
     }
 
-    const QJsonObject choice = choices.first().toObject();
+    const QJsonObject choice = choices.first().toObject();//只保留第一个结果
     const QJsonObject message = choice.value(QStringLiteral("message")).toObject();
     const QString content = message.value(QStringLiteral("content")).toString();
 
@@ -363,13 +388,11 @@ QString AIReporter::systemPromptForKind(AIReportKind kind) const
 {
     const QString reportName = kind == AIReportKind::Daily ? QStringLiteral("日") : QStringLiteral("周");
     QString prompt = QStringLiteral(
-               "你是专业的屏幕使用时间分析师。你必须严格依据用户消息中的「程序预计算数据」撰写%1报，"
-               "不得编造时长、排名或环比数字。"
+               "屏幕使用时间分析。你必须依据用户消息中的「程序预计算数据」撰写%1报，"
                "报告中所有应用名称须写成用户常用名：数据里是 Windows 进程名（如 msedge.exe、LockApp.exe），"
-               "请结合路径、窗口标题、本地识别提示与你的知识判断真实软件（例如 msedge=微软 Edge，"
-               "LockApp.exe=系统锁屏，HTGame.exe=异环，ScreenTime.exe=本程序）。"
+               "结合路径、窗口标题、本地识别提示与知识判断真实软件名"
                "对陌生进程请尽量准确推断，勿直接堆砌英文进程名。"
-               "输出为纯文本：用「一、二、三」或「1. 2. 3.」分节，禁止 #、**、---、代码块等 Markdown 符号。")
+               "输出为纯文本：用「一、二、三」或「1. 2. 3.」分节，禁止 #、**、---、代码块等 Markdown 符号")
         .arg(reportName);
     if (!isChineseOutput()) {
         prompt += QStringLiteral(" 请使用%1撰写整份报告（包括标题、分节、分类与说明），"
@@ -386,12 +409,12 @@ QString AIReporter::buildPrompt(AIReportKind kind,
     const int thisSeconds = totalDurationSeconds(records);
     const int compareSeconds = totalDurationSeconds(compareRecords);
     const QString comparison = formatWeekComparison(thisSeconds, compareSeconds);
-    const QString stats = buildStatisticsBlock(kind, records, compareRecords);
+    const QString stats = buildStatisticsBlock(kind, records, compareRecords);//聚合零散数据，分类贴标签
 
     if (kind == AIReportKind::Daily) {
         return outputLanguageDirective() + QStringLiteral(
                    "请根据以下数据撰写「今日屏幕使用分析报告」。\n\n"
-                   "【必须包含的章节】\n"
+                   "【章节】\n"
                    "一、总时长概览\n"
                    "二、分类统计（浏览器/开发/办公/游戏/通讯/系统/其他）\n"
                    "三、按小时使用分布与高峰时段\n"
@@ -405,21 +428,21 @@ QString AIReporter::buildPrompt(AIReportKind kind,
 
     return outputLanguageDirective() + QStringLiteral(
                "请根据以下数据撰写「本周屏幕使用分析报告」。\n\n"
-               "【必须包含的章节】\n"
+               "【章节】\n"
                "一、总时长概览\n"
-               "二、与上周环比（必须引用下方「程序已计算的环比」原文，并展开说明主要变化）\n"
+               "二、与上周环比\n"
                "三、分类统计（浏览器/开发/办公/游戏/通讯/系统/其他）\n"
                "四、每日使用趋势（近7天逐日）\n"
                "五、高峰时段（按小时分布）\n"
                "六、Top10 应用列表（必须严格按下方 Top10 排序与时长）\n"
                "七、上午(6-12点)主要做什么\n"
                "八、下午(12-18点)主要做什么\n"
-               "九、是否需要调整的习惯与具体建议\n\n"
+               "九、是否需要调整的习惯与建议\n\n"
                "【程序已计算的环比】\n%1\n\n"
                "【程序预计算数据】\n%2")
         .arg(comparison, stats);
 }
-
+// 聚合零散数据
 QString AIReporter::buildStatisticsBlock(AIReportKind kind,
                                          const QList<UsageRecord> &records,
                                          const QList<UsageRecord> &compareRecords) const

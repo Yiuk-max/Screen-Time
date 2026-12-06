@@ -10,7 +10,7 @@
 
 namespace {
 
-// 老版本 Windows SDK 的 dwmapi.h 可能没有收录这些新枚举，用数字常量兜底。
+// 老版本 Windows SDK 的 dwmapi.h 可能没有这些新枚举，用数字常量兜底
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif

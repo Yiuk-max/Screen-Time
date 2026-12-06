@@ -1,5 +1,4 @@
-#ifndef TRACKER_H
-#define TRACKER_H
+#pragma once
 
 #include <QObject>
 #include <QTimer>
@@ -35,4 +34,3 @@ private:
     int m_secondsSinceLastFlush = 0;
 };
 
-#endif 
