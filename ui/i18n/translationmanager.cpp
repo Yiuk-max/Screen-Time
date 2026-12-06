@@ -119,9 +119,9 @@ const TranslationEntry kEntries[] = {
     {"about.title", "关于 Screen Time", "About Screen Time", "關於 Screen Time", "Дар бораи Screen Time", "Screen Time के बारे में", "Про Screen Time", "Über Screen Time", "À propos de Screen Time", "Over Screen Time"},
     {"about.body", "Screen Time\n版本：%1", "Screen Time\nVersion: %1", "Screen Time\n版本：%1", "Screen Time\nВерсия: %1", "Screen Time\nसंस्करण: %1", "Screen Time\nВерсія: %1", "Screen Time\nVersion: %1", "Screen Time\nVersion : %1", "Screen Time\nVersie: %1"},
 
-    {"theme.system", "跟随系统", "Follow system", "跟隨系統", "Тобеи система", "सिस्टम के अनुसार", "За системою", "System folgen", "Suivre le système", "Systeem volgen"},
     {"theme.light", "浅色", "Light", "淺色", "Равшан", "हल्का", "Світла", "Hell", "Clair", "Licht"},
-    {"theme.dark", "深色", "Dark", "深色", "Торик", "गहरा", "Темна", "Dunkel", "Sombre", "Donker"},
+    {"theme.random", "随机", "Random", "隨機", "Тасодуфӣ", "यादृच्छिक", "Випадкова", "Zufällig", "Aléatoire", "Willekeurig"},
+    {"theme.random.desc", "每次启动随机选择一个主题", "Pick a random theme on every launch", "每次啟動隨機選擇一個主題", "Ҳар дафъа ҳангоми оғоз темуи тасодуфӣ интихоб мешавад", "हर बार खोलने पर एक यादृच्छिक थीम चुनें", "Випадкова тема під час кожного запуску", "Bei jedem Start ein zufälliges Design wählen", "Choisir un thème aléatoire à chaque lancement", "Kies bij elke start een willekeurig thema"},
 
     {"theme.iris", "鸢尾蓝", "Iris Blue", "鳶尾藍", "Ириси кабуд", "आइरिस नीला", "Ірисовий синій", "Irisblau", "Bleu iris", "Irisblauw"},
     {"theme.iris.desc", "宣纸白 · 鸢尾蓝", "Xuan Paper · Iris Blue", "宣紙白 · 鳶尾藍", "Коғази Сюан · Ириси кабуд", "शुआन कागज़ · आइरिस नीला", "Папір сюань · Ірисовий синій", "Xuan-Papier · Irisblau", "Papier Xuan · Bleu iris", "Xuan-papier · Irisblauw"},

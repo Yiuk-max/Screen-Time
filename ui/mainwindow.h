@@ -86,6 +86,8 @@ private:
   QTimer m_refreshTimer;
   QVector<QPair<QString, int>> m_dailyAppStats;
   QVector<QPair<QString, int>> m_weeklyAppStats;
+  // 当前应用统计列表已展示的数据；与刷新结果相同时跳过重建，避免滚动位置被重置。
+  QVector<QPair<QString, int>> m_displayedAppStats;
   QVector<int> m_dailyMinutesByHour;
   QMap<int, QVector<QPair<QString, int>>> m_dailyTopAppsByHour;
   QVector<int> m_weeklyMinutesByDay;

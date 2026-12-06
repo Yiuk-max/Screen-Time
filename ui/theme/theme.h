@@ -216,7 +216,6 @@ struct Theme {
     QString name;
     QString description;
     bool dark = true;
-    bool followsSystem = false;
     ColorTokens colors;
     DesignTokens design;
 };
@@ -226,7 +225,6 @@ struct ThemeDefinition {
     QString id;
     QString name;
     QString description;
-    bool followsSystem = false;
     ThemePalette palette;
     DesignTokens design;
 };

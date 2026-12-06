@@ -3,10 +3,9 @@
 #include "themestyles.h"
 
 #include <QApplication>
-#include <QGuiApplication>
+#include <QRandomGenerator>
 #include <QSettings>
 #include <QStyle>
-#include <QStyleHints>
 #include <QWidget>
 
 namespace {
@@ -95,17 +94,6 @@ QVector<ThemeDefinition> builtinThemes()
 {
     QVector<ThemeDefinition> themes;
 
-    // ── 跟随系统 ──────────────────────────────────────────────────
-    {
-        ThemeDefinition def;
-        def.id = QStringLiteral("system");
-        def.name = QStringLiteral("跟随系统");
-        def.description = QStringLiteral("根据系统深色 / 浅色设置自动切换");
-        def.followsSystem = true;
-        def.palette.dark = false; // 占位，实际由 resolve() 决定
-        themes.append(def);
-    }
-
     // ── 浅色 ──────────────────────────────────────────────────────
     {
         ThemeDefinition def;
@@ -123,26 +111,6 @@ QVector<ThemeDefinition> builtinThemes()
             QColor(QStringLiteral("#16A34A")), QColor(QStringLiteral("#D97706")),
             QColor(QStringLiteral("#DC2626")), QColor(QStringLiteral("#0284C7")),
             QColor(QStringLiteral("#2563EB")), QColor(QStringLiteral("#1D4ED8")));
-        themes.append(def);
-    }
-
-    // ── 深色 ──────────────────────────────────────────────────────
-    {
-        ThemeDefinition def;
-        def.id = QStringLiteral("dark");
-        def.name = QStringLiteral("深色");
-        def.description = QStringLiteral("低亮度中性色，适合夜间使用");
-        def.palette = makePalette(
-            /*dark*/ true,
-            QColor(QStringLiteral("#16181D")), QColor(QStringLiteral("#1B1E24")),
-            QColor(QStringLiteral("#1F232A")), QColor(QStringLiteral("#262B33")),
-            QColor(QStringLiteral("#E7E9EE")), QColor(QStringLiteral("#A2A8B4")),
-            QColor(QStringLiteral("#6E7480")), QColor(QStringLiteral("#2C313A")),
-            QColor(QStringLiteral("#262B33")),
-            ThemeManager::accentPalette(AccentColor::Purple),
-            QColor(QStringLiteral("#34D399")), QColor(QStringLiteral("#FBBF24")),
-            QColor(QStringLiteral("#F87171")), QColor(QStringLiteral("#38BDF8")),
-            QColor(QStringLiteral("#8FB0FF")), QColor(QStringLiteral("#B3C8FF")));
         themes.append(def);
     }
 
@@ -171,7 +139,30 @@ QVector<ThemeDefinition> builtinThemes()
         themes.append(def);
     }
 
+    // ── 随机：仅作为一个选项，实际主题由 resolve() 随机挑选 ──
+    {
+        ThemeDefinition def;
+        def.id = QStringLiteral("random");
+        def.name = QStringLiteral("随机");
+        def.description = QStringLiteral("每次启动随机选择一个主题");
+        themes.append(def);
+    }
+
     return themes;
+}
+
+QString randomThemeId(const QVector<ThemeDefinition> &definitions)
+{
+    QStringList ids;
+    for (const ThemeDefinition &definition : definitions) {
+        if (definition.id != QStringLiteral("random")) {
+            ids.append(definition.id);
+        }
+    }
+    if (ids.isEmpty()) {
+        return QStringLiteral("light");
+    }
+    return ids.at(QRandomGenerator::global()->bounded(ids.size()));
 }
 
 } // namespace
@@ -244,12 +235,15 @@ ThemeManager::ThemeManager()
 
     QSettings settings(QStringLiteral("ScreenTime"), QStringLiteral("ScreenTime"));
 
-    m_themeId = settings.value(QStringLiteral("ui/theme"), QStringLiteral("system")).toString();
-    // 迁移旧版本取值；旧的「极夜极光」土味主题已被移除，回退到深色。
-    if (m_themeId == QStringLiteral("default")) {
-        m_themeId = QStringLiteral("system");
-    } else if (m_themeId == QStringLiteral("aurora") || m_themeId == QStringLiteral("transparent")) {
-        m_themeId = QStringLiteral("dark");
+    m_themeId = settings.value(QStringLiteral("ui/theme"), QStringLiteral("light")).toString();
+    // 已移除的主题（跟随系统 / 深色 / 极夜极光等）统一回退到浅色。
+    if (m_themeId == QStringLiteral("default")
+        || m_themeId == QStringLiteral("system")
+        || m_themeId == QStringLiteral("dark")
+        || m_themeId == QStringLiteral("aurora")
+        || m_themeId == QStringLiteral("transparent")) {
+        m_themeId = QStringLiteral("light");
+        settings.setValue(QStringLiteral("ui/theme"), m_themeId);
     }
 
     const QString accentValue =
@@ -272,8 +266,14 @@ ThemeManager::ThemeManager()
         }
     }
     if (!found) {
-        m_themeId = QStringLiteral("system");
+        m_themeId = QStringLiteral("light");
+        settings.setValue(QStringLiteral("ui/theme"), m_themeId);
     }
+
+    // “随机”主题：每次启动选一个具体主题，本次运行内保持不变。
+    m_resolvedThemeId = m_themeId == QStringLiteral("random")
+                            ? randomThemeId(m_definitions)
+                            : m_themeId;
 
     resolve();
 }
@@ -298,7 +298,6 @@ ThemeOption ThemeManager::optionFor(const ThemeDefinition &definition) const
     option.id = definition.id;
     option.name = definition.name;
     option.description = definition.description;
-    option.followsSystem = definition.followsSystem;
     return option;
 }
 
@@ -343,6 +342,9 @@ bool ThemeManager::setTheme(const QString &id)
     }
 
     m_themeId = id;
+    m_resolvedThemeId = id == QStringLiteral("random")
+                            ? randomThemeId(m_definitions)
+                            : id;
     QSettings settings(QStringLiteral("ScreenTime"), QStringLiteral("ScreenTime"));
     settings.setValue(QStringLiteral("ui/theme"), id);
 
@@ -382,16 +384,6 @@ void ThemeManager::applyTo(QApplication *app)
 {
     m_app = app;
     applyCurrent();
-
-    if (QStyleHints *hints = QGuiApplication::styleHints()) {
-        connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
-            if (m_themeId == QStringLiteral("system")) {
-                resolve();
-                applyCurrent();
-                emit themeChanged(m_theme);
-            }
-        });
-    }
 }
 
 void ThemeManager::repolish(QWidget *widget) const
@@ -409,25 +401,27 @@ void ThemeManager::repolish(QWidget *widget) const
 // ═══════════════════════════════════════════════════════════════════
 void ThemeManager::resolve()
 {
+    const QString targetId = (m_themeId == QStringLiteral("random"))
+                                 ? m_resolvedThemeId
+                                 : m_themeId;
+
     const ThemeDefinition *definition = nullptr;
     for (const ThemeDefinition &candidate : m_definitions) {
-        if (candidate.id == m_themeId) {
+        if (candidate.id == targetId) {
             definition = &candidate;
             break;
         }
     }
     if (!definition) {
-        return;
-    }
-
-    if (definition->followsSystem) {
-        const QString target = systemPrefersDark() ? QStringLiteral("dark") : QStringLiteral("light");
         for (const ThemeDefinition &candidate : m_definitions) {
-            if (candidate.id == target) {
+            if (candidate.id == QStringLiteral("light")) {
                 definition = &candidate;
                 break;
             }
         }
+    }
+    if (!definition) {
+        return;
     }
 
     const AccentPalette palette = accentPalette(m_accent);
@@ -442,23 +436,4 @@ void ThemeManager::applyCurrent()
     }
     m_app->setPalette(ThemeStyles::palette(m_theme));
     m_app->setStyleSheet(ThemeStyles::globalStyleSheet(m_theme));
-}
-
-bool ThemeManager::systemPrefersDark()
-{
-    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    if (scheme == Qt::ColorScheme::Dark) {
-        return true;
-    }
-    if (scheme == Qt::ColorScheme::Light) {
-        return false;
-    }
-#ifdef Q_OS_WIN
-    QSettings personalize(
-        QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-        QSettings::NativeFormat);
-    return personalize.value(QStringLiteral("AppsUseLightTheme"), 1).toInt() == 0;
-#else
-    return true;
-#endif
 }

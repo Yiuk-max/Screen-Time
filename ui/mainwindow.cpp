@@ -36,6 +36,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSize>
 #include <QSplitter>
@@ -979,6 +980,17 @@ void MainWindow::refreshAppStatsList(
   std::sort(sortedItems.begin(), sortedItems.end(),
             [](const auto &a, const auto &b) { return a.second > b.second; });
 
+  // 5 秒定时刷新在数据未变化时不应重建列表，否则会把滚动位置拉回顶部。
+  if (sortedItems == m_displayedAppStats) {
+    return;
+  }
+  m_displayedAppStats = sortedItems;
+
+  QScrollBar *scrollBar = m_appStatsList->verticalScrollBar();
+  const int previousScrollValue = scrollBar->value();
+  const bool wasAtBottom =
+      scrollBar->maximum() > 0 && previousScrollValue >= scrollBar->maximum();
+
   m_appStatsList->clear();
   if (sortedItems.isEmpty()) {
     return;
@@ -994,6 +1006,18 @@ void MainWindow::refreshAppStatsList(
                                   maxSeconds, m_appStatsList);
     m_appStatsList->setItemWidget(row, widget);
   }
+
+  // 等列表布局完成后再恢复滚动位置：之前停在底部就继续停在底部。
+  QTimer::singleShot(0, this, [this, scrollBar, previousScrollValue, wasAtBottom]() {
+    if (!m_appStatsList) {
+      return;
+    }
+    if (wasAtBottom) {
+      scrollBar->setValue(scrollBar->maximum());
+    } else {
+      scrollBar->setValue(qMin(previousScrollValue, scrollBar->maximum()));
+    }
+  });
 }
 
 void MainWindow::refreshUsageData() {

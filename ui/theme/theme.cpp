@@ -114,7 +114,6 @@ Theme buildTheme(const ThemeDefinition &definition, const AccentPalette *accentO
     theme.id = definition.id;
     theme.name = definition.name;
     theme.description = definition.description;
-    theme.followsSystem = definition.followsSystem;
     theme.design = definition.design;
 
     ThemePalette palette = definition.palette;

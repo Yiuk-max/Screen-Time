@@ -13,7 +13,6 @@ struct ThemeOption {
     QString id;
     QString name;
     QString description;
-    bool followsSystem = false;
 };
 
 struct AccentOption {
@@ -56,7 +55,6 @@ public:
     // 主题变化后重新应用样式（动态属性改变时使用）。
     void repolish(QWidget *widget) const;
 
-    static bool systemPrefersDark();
     static AccentPalette accentPalette(AccentColor accent);
     static QString accentName(AccentColor accent);
 
@@ -74,6 +72,7 @@ private:
     QVector<ThemeDefinition> m_definitions;
     Theme m_theme;
     QString m_themeId;
+    QString m_resolvedThemeId; // “随机”模式下本次运行选定的具体主题
     AccentColor m_accent = AccentColor::Theme;
     QApplication *m_app = nullptr;
 };
