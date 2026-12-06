@@ -3,6 +3,7 @@
 #include <QWidget>
 #include <QPushButton>
 #include <QLabel>
+#include <QCheckBox>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
@@ -41,7 +42,7 @@ private:
     void applyOutputLanguage();
     void loadReports();
     void saveReport(const AIReport &report);
-    void addReportBlock(const AIReport &report);
+    QWidget *createReportCard(const AIReport &report);
     void rebuildReportBlocks();
     void removeReport(const QString &reportId);
     int nextSerialNumberForDate(const QDate &date) const;
@@ -63,6 +64,8 @@ private:
     QPushButton     *m_generateWeekButton = nullptr;
     QPushButton     *m_exportButton = nullptr;
     QLabel          *m_statusLabel = nullptr;
+    QCheckBox       *m_dailyFilter = nullptr;
+    QCheckBox       *m_weeklyFilter = nullptr;
 
     QList<AIReport> m_reports;
 };

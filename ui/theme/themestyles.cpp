@@ -544,15 +544,35 @@ QFrame#aiReportBlock {
     border: %borderWidth%px solid %border%;
     border-radius: %radiusLg%px;
 }
+QFrame#aiReportHeader {
+    background: transparent;
+    border: none;
+}
 QLabel#aiReportBlockTitle {
     font-size: 15px;
     font-weight: %weightSemiBold%;
     color: %accent%;
 }
+QLabel#aiReportTime {
+    font-size: %fontSizeSm%px;
+    color: %textMuted%;
+}
+QScrollBar[scrollable="false"]::handle:vertical {
+    background: transparent;
+}
+QLabel#aiReportEmptyHint {
+    color: %textMuted%;
+    font-size: %fontSizeMd%px;
+    padding: 32px 0;
+}
 QLabel#aiReportBlockContent {
     font-size: %fontSizeMd%px;
     color: %textPrimary%;
-    padding: 4px 0;
+    padding: 2px 0 2px 34px;
+}
+QFrame#aiReportDivider {
+    background-color: %divider%;
+    border: none;
 }
 QLabel#aiReportAutoTag {
     font-size: %fontSizeSm%px;

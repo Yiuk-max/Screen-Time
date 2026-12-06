@@ -59,6 +59,15 @@
 
 namespace {
 
+// 当前选择的 AI 服务商："deepseek"（默认）或 "openai"。
+QString aiProviderId() {
+  QSettings settings(QStringLiteral("ScreenTime"),
+                     QStringLiteral("ScreenTime"));
+  return settings.value(QStringLiteral("ai/provider"),
+                        QStringLiteral("deepseek"))
+      .toString();
+}
+
 // 自绘图标 SVG 模板：颜色用 currentColor 占位，渲染时由当前主题色填充，
 // 保证绘图代码里不再出现具体颜色值。
 const char *kHomeIconSvg = R"SVG(
@@ -620,7 +629,30 @@ QWidget *MainWindow::createSettingsPage() {
   wrapperLayout->addWidget(aiTitle);
   wrapperLayout->addWidget(aiEnableRow);
 
-  // DeepSeek API Key 输入
+  // 服务商选择
+  auto *providerRow = new QFrame(wrapper);
+  providerRow->setObjectName(QStringLiteral("settingsCard"));
+  auto *providerLayout = new QHBoxLayout(providerRow);
+  providerLayout->setContentsMargins(14, 12, 14, 12);
+  providerLayout->setSpacing(12);
+
+  auto *providerLabel = new QLabel(providerRow);
+  i18nSetText(providerLabel, "settings.api_provider");
+  m_aiProviderCombo = new QComboBox(providerRow);
+  m_aiProviderCombo->addItem(QStringLiteral("DeepSeek"),
+                             QStringLiteral("deepseek"));
+  m_aiProviderCombo->addItem(QStringLiteral("OpenAI"),
+                             QStringLiteral("openai"));
+  const int providerIndex = m_aiProviderCombo->findData(aiProviderId());
+  m_aiProviderCombo->setCurrentIndex(providerIndex >= 0 ? providerIndex : 0);
+
+  providerLayout->addWidget(providerLabel);
+  providerLayout->addStretch();
+  providerLayout->addWidget(m_aiProviderCombo);
+
+  wrapperLayout->addWidget(providerRow);
+
+  // API Key 输入（按服务商分别保存）
   auto *apiKeyRow = new QFrame(wrapper);
   apiKeyRow->setObjectName(QStringLiteral("settingsCard"));
   apiKeyRow->setProperty("settingsCardVariant", QStringLiteral("lineEdit"));
@@ -630,27 +662,28 @@ QWidget *MainWindow::createSettingsPage() {
 
   auto *apiKeyLabel = new QLabel(apiKeyRow);
   i18nSetText(apiKeyLabel, "settings.api_key");
-  m_deepseekApiKeyEdit = new QLineEdit(apiKeyRow);
-  m_deepseekApiKeyEdit->setEchoMode(QLineEdit::Password);
-  m_deepseekApiKeyEdit->setPlaceholderText(QStringLiteral("sk-..."));
-  m_deepseekApiKeyEdit->setMinimumWidth(280);
+  m_apiKeyEdit = new QLineEdit(apiKeyRow);
+  m_apiKeyEdit->setEchoMode(QLineEdit::Password);
+  m_apiKeyEdit->setPlaceholderText(QStringLiteral("sk-..."));
+  m_apiKeyEdit->setMinimumWidth(280);
 
-  // 从 QSettings 加载已保存的 API Key
+  // 从 QSettings 加载当前服务商已保存的 API Key
   QSettings apiSettings(QStringLiteral("ScreenTime"),
                         QStringLiteral("ScreenTime"));
   const QString savedApiKey =
-      apiSettings.value(QStringLiteral("ai/deepseek_api_key")).toString();
+      apiSettings.value(AIReporter::apiKeySettingsKey(aiProviderId()))
+          .toString();
   if (!savedApiKey.isEmpty()) {
-    m_deepseekApiKeyEdit->setText(savedApiKey);
+    m_apiKeyEdit->setText(savedApiKey);
   }
 
   // 文本变化时立即保存，不必等 editingFinished（焦点丢失）
-  connect(m_deepseekApiKeyEdit, &QLineEdit::textChanged, this,
+  connect(m_apiKeyEdit, &QLineEdit::textChanged, this,
           [this](const QString &text) {
             QSettings s(QStringLiteral("ScreenTime"),
                         QStringLiteral("ScreenTime"));
             const QString key = text.trimmed();
-            s.setValue(QStringLiteral("ai/deepseek_api_key"), key);
+            s.setValue(AIReporter::apiKeySettingsKey(aiProviderId()), key);
             s.sync();
             if (m_aiReportPage) {
               m_aiReportPage->setApiKey(key);
@@ -658,11 +691,11 @@ QWidget *MainWindow::createSettingsPage() {
           });
 
   // 同时也保留 editingFinished 以防万一
-  connect(m_deepseekApiKeyEdit, &QLineEdit::editingFinished, this, [this]() {
-    if (m_deepseekApiKeyEdit) {
+  connect(m_apiKeyEdit, &QLineEdit::editingFinished, this, [this]() {
+    if (m_apiKeyEdit) {
       QSettings s(QStringLiteral("ScreenTime"), QStringLiteral("ScreenTime"));
-      const QString key = m_deepseekApiKeyEdit->text().trimmed();
-      s.setValue(QStringLiteral("ai/deepseek_api_key"), key);
+      const QString key = m_apiKeyEdit->text().trimmed();
+      s.setValue(AIReporter::apiKeySettingsKey(aiProviderId()), key);
       s.sync();
       if (m_aiReportPage) {
         m_aiReportPage->setApiKey(key);
@@ -672,9 +705,34 @@ QWidget *MainWindow::createSettingsPage() {
 
   apiKeyLayout->addWidget(apiKeyLabel);
   apiKeyLayout->addStretch();
-  apiKeyLayout->addWidget(m_deepseekApiKeyEdit);
+  apiKeyLayout->addWidget(m_apiKeyEdit);
 
   wrapperLayout->addWidget(apiKeyRow);
+
+  // 切换服务商：保存选择并载入该服务商自己的 API Key
+  connect(m_aiProviderCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+          this, [this](int index) {
+            if (!m_aiProviderCombo || index < 0) {
+              return;
+            }
+            const QString provider =
+                m_aiProviderCombo->itemData(index).toString();
+            QSettings s(QStringLiteral("ScreenTime"),
+                        QStringLiteral("ScreenTime"));
+            s.setValue(QStringLiteral("ai/provider"), provider);
+            s.sync();
+
+            if (m_apiKeyEdit) {
+              const QString key =
+                  s.value(AIReporter::apiKeySettingsKey(provider)).toString();
+              m_apiKeyEdit->blockSignals(true);
+              m_apiKeyEdit->setText(key);
+              m_apiKeyEdit->blockSignals(false);
+              if (m_aiReportPage) {
+                m_aiReportPage->setApiKey(key);
+              }
+            }
+          });
 
   // ── 自定义提示词 ────────────────────────────────────
   auto *promptRow = new QFrame(wrapper);
@@ -802,8 +860,11 @@ void MainWindow::syncAIReportSettings() {
       m_aiReportEnabledSwitch
           ? m_aiReportEnabledSwitch->isChecked()
           : settings.value(QStringLiteral("ai/enabled"), false).toBool();
+  const QString provider =
+      settings.value(QStringLiteral("ai/provider"), QStringLiteral("deepseek"))
+          .toString();
   const QString apiKey =
-      settings.value(QStringLiteral("ai/deepseek_api_key")).toString();
+      settings.value(AIReporter::apiKeySettingsKey(provider)).toString();
 
   m_aiReportPage->setAIEnabled(aiEnabled);
   m_aiReportPage->setApiKey(apiKey);

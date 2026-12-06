@@ -114,5 +114,6 @@ private:
   AIReportPage *m_aiReportPage = nullptr;
   QLabel *m_versionLabel = nullptr;
   FluentToggleSwitch *m_aiReportEnabledSwitch = nullptr;
-  QLineEdit *m_deepseekApiKeyEdit = nullptr;
+  QComboBox *m_aiProviderCombo = nullptr;
+  QLineEdit *m_apiKeyEdit = nullptr;
 };

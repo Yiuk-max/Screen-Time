@@ -2,6 +2,7 @@
 #include "core/aireporter.h"
 #include "core/database.h"
 #include "i18n/translationmanager.h"
+#include "theme/thememanager.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -13,9 +14,248 @@
 #include <QMessageBox>
 #include <QDate>
 #include <QDateTime>
+#include <QEvent>
+#include <QFontMetrics>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScrollBar>
+#include <QStyle>
 #include <QUuid>
 #include <algorithm>
 #include <QRegularExpression>
+
+namespace {
+
+// 主题化勾选框：圆角方框 + 强调色勾号，和 app 其它控件风格一致。
+class ThemedCheckBox : public QCheckBox
+{
+public:
+    explicit ThemedCheckBox(QWidget *parent = nullptr)
+        : QCheckBox(parent)
+    {
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+        connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
+                [this](const Theme &) { updateGeometry(); update(); });
+    }
+
+    QSize sizeHint() const override
+    {
+        const QFontMetrics fm(font());
+        const int box = 16;
+        const int gap = 8;
+        return QSize(box + gap + fm.horizontalAdvance(text()),
+                     qMax(box + 4, fm.height()));
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const ColorTokens &c = ThemeManager::instance().theme().colors;
+        const int box = 16;
+        const QRectF boxRect(0.7, (height() - box) / 2.0 + 0.7, box - 1.4, box - 1.4);
+
+        const bool on = isChecked();
+        QColor borderColor = on ? c.accent : c.inputBorder;
+        if (underMouse() && !on) {
+            borderColor = c.focus;
+        }
+        p.setPen(QPen(borderColor, 1.4));
+        p.setBrush(on ? c.accent : c.inputBackground);
+        p.drawRoundedRect(boxRect, 4, 4);
+
+        if (on) {
+            QPainterPath check;
+            check.moveTo(boxRect.left() + 3.4, boxRect.center().y());
+            check.lineTo(boxRect.left() + 6.4, boxRect.bottom() - 3.8);
+            check.lineTo(boxRect.right() - 3.0, boxRect.top() + 4.2);
+            p.setPen(QPen(c.accentText, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(check);
+        }
+
+        p.setPen(isEnabled() ? c.textPrimary : c.textDisabled);
+        p.drawText(QRect(box + 8, 0, width() - box - 8, height()),
+                   Qt::AlignLeft | Qt::AlignVCenter, text());
+    }
+
+    void enterEvent(QEnterEvent *event) override
+    {
+        QCheckBox::enterEvent(event);
+        update();
+    }
+    void leaveEvent(QEvent *event) override
+    {
+        QCheckBox::leaveEvent(event);
+        update();
+    }
+};
+
+// 固定尺寸的展开/收起箭头，避免两个状态的字形宽度不同导致标题左右跳动。
+class ChevronIndicator : public QWidget
+{
+public:
+    explicit ChevronIndicator(QWidget *parent = nullptr)
+        : QWidget(parent)
+    {
+        setFixedSize(24, 24);
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
+                [this](const Theme &) { update(); });
+    }
+
+    void setExpanded(bool expanded)
+    {
+        if (m_expanded == expanded) {
+            return;
+        }
+        m_expanded = expanded;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const ColorTokens &c = ThemeManager::instance().theme().colors;
+        p.setPen(QPen(c.textSecondary, 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+
+        const QPointF center = rect().center();
+        QPainterPath path;
+        if (m_expanded) {
+            path.moveTo(center.x() - 6.0, center.y() - 3.0);
+            path.lineTo(center.x(), center.y() + 3.0);
+            path.lineTo(center.x() + 6.0, center.y() - 3.0);
+        } else {
+            path.moveTo(center.x() - 3.0, center.y() - 6.0);
+            path.lineTo(center.x() + 3.0, center.y());
+            path.lineTo(center.x() - 3.0, center.y() + 6.0);
+        }
+        p.drawPath(path);
+    }
+
+private:
+    bool m_expanded = false;
+};
+
+// 单条报告卡片：头部显示类型/时间，点击头部向下展开正文。
+class ReportCard : public QFrame
+{
+public:
+    ReportCard(const AIReport &report, const QString &title,
+               const QString &createdText, QWidget *parent)
+        : QFrame(parent)
+    {
+        setObjectName(QStringLiteral("aiReportBlock"));
+        setProperty("reportId", report.reportId);
+
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(16, 12, 16, 12);
+        layout->setSpacing(8);
+
+        m_header = new QFrame(this);
+        m_header->setObjectName(QStringLiteral("aiReportHeader"));
+        m_header->setCursor(Qt::PointingHandCursor);
+
+        auto *headerLayout = new QHBoxLayout(m_header);
+        headerLayout->setContentsMargins(0, 0, 0, 0);
+        headerLayout->setSpacing(10);
+
+        m_arrow = new ChevronIndicator(m_header);
+
+        auto *textLayout = new QVBoxLayout();
+        textLayout->setContentsMargins(0, 0, 0, 0);
+        textLayout->setSpacing(2);
+
+        auto *titleLabel = new QLabel(title, m_header);
+        titleLabel->setObjectName(QStringLiteral("aiReportBlockTitle"));
+        titleLabel->setWordWrap(true);
+        titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+
+        auto *createdLabel = new QLabel(createdText, m_header);
+        createdLabel->setObjectName(QStringLiteral("aiReportTime"));
+        createdLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+
+        textLayout->addWidget(titleLabel);
+        textLayout->addWidget(createdLabel);
+
+        m_deleteButton = new QPushButton(QStringLiteral("×"), m_header);
+        m_deleteButton->setObjectName(QStringLiteral("deleteReportButton"));
+        m_deleteButton->setCursor(Qt::PointingHandCursor);
+        i18nSetToolTip(m_deleteButton, "report.delete_tooltip");
+
+        headerLayout->addWidget(m_arrow, 0, Qt::AlignTop);
+        headerLayout->addLayout(textLayout, 1);
+        headerLayout->addWidget(m_deleteButton, 0, Qt::AlignTop);
+
+        layout->addWidget(m_header);
+
+        m_divider = new QFrame(this);
+        m_divider->setObjectName(QStringLiteral("aiReportDivider"));
+        m_divider->setFixedHeight(1);
+        m_divider->hide();
+        layout->addWidget(m_divider);
+
+        m_content = new QLabel(report.content, this);
+        m_content->setObjectName(QStringLiteral("aiReportBlockContent"));
+        m_content->setWordWrap(true);
+        m_content->hide();
+        layout->addWidget(m_content);
+
+        if (report.isAutoGenerated) {
+            m_autoTag = new QLabel(this);
+            m_autoTag->setObjectName(QStringLiteral("aiReportAutoTag"));
+            i18nSetText(m_autoTag, "report.auto_generated");
+            m_autoTag->hide();
+            layout->addWidget(m_autoTag);
+        }
+
+        m_header->installEventFilter(this);
+    }
+
+    QPushButton *deleteButton() const { return m_deleteButton; }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == m_header && event->type() == QEvent::MouseButtonRelease) {
+            auto *mouseEvent = static_cast<QMouseEvent *>(event);
+            if (mouseEvent->button() == Qt::LeftButton) {
+                setExpanded(!m_expanded);
+                return true;
+            }
+        }
+        return QFrame::eventFilter(watched, event);
+    }
+
+private:
+    void setExpanded(bool expanded)
+    {
+        m_expanded = expanded;
+        m_divider->setVisible(expanded);
+        m_content->setVisible(expanded);
+        if (m_autoTag) {
+            m_autoTag->setVisible(expanded);
+        }
+        m_arrow->setExpanded(expanded);
+    }
+
+    QFrame *m_header = nullptr;
+    ChevronIndicator *m_arrow = nullptr;
+    QFrame *m_divider = nullptr;
+    QLabel *m_content = nullptr;
+    QLabel *m_autoTag = nullptr;
+    QPushButton *m_deleteButton = nullptr;
+    bool m_expanded = false;
+};
+
+} // namespace
 
 AIReportPage::AIReportPage(Database *database, QWidget *parent)
     : QWidget(parent)
@@ -50,6 +290,8 @@ AIReportPage::AIReportPage(Database *database, QWidget *parent)
     m_exportButton->setObjectName(QStringLiteral("primaryButton"));
     m_statusLabel = new QLabel(buttonRow);
     m_statusLabel->setObjectName(QStringLiteral("aiReportStatus"));
+    // 状态文字过长时允许收缩，避免把右侧的筛选挤出可视区域。
+    m_statusLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 
     m_generateTodayButton->setCursor(Qt::PointingHandCursor);
     m_generateWeekButton->setCursor(Qt::PointingHandCursor);
@@ -65,12 +307,48 @@ AIReportPage::AIReportPage(Database *database, QWidget *parent)
     buttonLayout->addWidget(m_exportButton);
     buttonLayout->addWidget(m_statusLabel);
     buttonLayout->addStretch();
+
+    // 筛选放在同一栏最右侧
+    auto *filterLabel = new QLabel(buttonRow);
+    i18nSetText(filterLabel, "report.filter_label");
+    m_dailyFilter = new ThemedCheckBox(buttonRow);
+    i18nSetText(m_dailyFilter, "report.filter_daily");
+    m_weeklyFilter = new ThemedCheckBox(buttonRow);
+    i18nSetText(m_weeklyFilter, "report.filter_weekly");
+    m_dailyFilter->setChecked(true);
+    m_weeklyFilter->setChecked(true);
+
+    connect(m_dailyFilter, &QCheckBox::toggled, this,
+            [this](bool) { rebuildReportBlocks(); });
+    connect(m_weeklyFilter, &QCheckBox::toggled, this,
+            [this](bool) { rebuildReportBlocks(); });
+
+    buttonLayout->addWidget(filterLabel);
+    buttonLayout->addWidget(m_dailyFilter);
+    buttonLayout->addWidget(m_weeklyFilter);
+
     mainLayout->addWidget(buttonRow);
 
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidgetResizable(true);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
     m_scrollArea->viewport()->setAutoFillBackground(false);
+
+    // 固定显示滚动条（不需要滚动时隐藏滑块），保证收起/展开报告时卡片宽度不变。
+    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    QScrollBar *verticalScrollBar = m_scrollArea->verticalScrollBar();
+    verticalScrollBar->setProperty("scrollable", false);
+    connect(verticalScrollBar, &QScrollBar::rangeChanged, this,
+            [verticalScrollBar](int min, int max) {
+                const bool scrollable = max > min;
+                if (verticalScrollBar->property("scrollable").toBool() == scrollable) {
+                    return;
+                }
+                verticalScrollBar->setProperty("scrollable", scrollable);
+                verticalScrollBar->style()->unpolish(verticalScrollBar);
+                verticalScrollBar->style()->polish(verticalScrollBar);
+                verticalScrollBar->update();
+            });
 
     m_reportsContainer = new QWidget(m_scrollArea);
     m_reportsContainer->setAutoFillBackground(false);
@@ -150,7 +428,8 @@ bool AIReportPage::triggerGenerate(ReportKind kind, bool autoGenerated)
     }
 
     QSettings settings(QStringLiteral("ScreenTime"), QStringLiteral("ScreenTime"));
-    const QString apiKey = settings.value(QStringLiteral("ai/deepseek_api_key")).toString();
+    const QString provider = settings.value(QStringLiteral("ai/provider"), QStringLiteral("deepseek")).toString();
+    const QString apiKey = settings.value(AIReporter::apiKeySettingsKey(provider)).toString();
     if (apiKey.isEmpty()) {
         if (!autoGenerated) {
             QMessageBox::warning(this, i18n("report.tip"), i18n("report.need_api_key"));
@@ -162,6 +441,7 @@ bool AIReportPage::triggerGenerate(ReportKind kind, bool autoGenerated)
         return false;
     }
 
+    m_reporter->setProvider(provider);
     m_reporter->setApiKey(apiKey);
     m_pendingReportKind = kind;
     m_pendingAutoGenerated = autoGenerated;
@@ -219,7 +499,7 @@ void AIReportPage::onReportGenerated(const QString &report)
     m_pendingAutoGenerated = false;
 
     saveReport(newReport);
-    addReportBlock(newReport);
+    rebuildReportBlocks();
     m_exportButton->setEnabled(true);
 }
 
@@ -334,74 +614,40 @@ AIReport AIReportPage::buildReportFromResponse(const QString &report,
 
 QString AIReportPage::reportTitleText(const AIReport &report) const
 {
-    const QString numberText = QStringLiteral("%1 #%2").arg(report.endDate, QString::number(report.serialNumber));
-
+    QString title;
     if (report.reportType == QStringLiteral("daily")) {
-        return i18n("report.entry_today").arg(numberText);
+        title = i18n("report.card_daily").arg(report.endDate);
+    } else {
+        title = i18n("report.card_weekly").arg(report.startDate, report.endDate);
     }
-
-    const QDate start = QDate::fromString(report.startDate, QStringLiteral("yyyy-MM-dd"));
-    const QDate end = QDate::fromString(report.endDate, QStringLiteral("yyyy-MM-dd"));
-    if (start.isValid() && end.isValid()) {
-        return i18n("report.entry_week_range")
-            .arg(numberText,
-                 start.toString(QStringLiteral("MM-dd")),
-                 end.toString(QStringLiteral("MM-dd")));
+    if (report.serialNumber > 0) {
+        title += QStringLiteral("  #%1").arg(report.serialNumber);
     }
-
-    return i18n("report.entry_week").arg(numberText);
+    return title;
 }
 
-void AIReportPage::addReportBlock(const AIReport &report)
+QWidget *AIReportPage::createReportCard(const AIReport &report)
 {
-    auto *block = new QFrame(m_reportsContainer);
-    block->setObjectName(QStringLiteral("aiReportBlock"));
-    block->setProperty("reportId", report.reportId);
+    auto *card = new ReportCard(
+        report,
+        reportTitleText(report),
+        i18n("report.card_created").arg(report.createdAt),
+        m_reportsContainer);
 
-    auto *blockLayout = new QVBoxLayout(block);
-    blockLayout->setContentsMargins(16, 12, 16, 12);
-    blockLayout->setSpacing(8);
+    connect(card->deleteButton(), &QPushButton::clicked, this,
+            [this, reportId = report.reportId]() {
+                const auto answer = QMessageBox::question(
+                    this,
+                    i18n("report.delete_title"),
+                    i18n("report.delete_body"),
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No);
+                if (answer == QMessageBox::Yes) {
+                    removeReport(reportId);
+                }
+            });
 
-    auto *headerRow = new QHBoxLayout();
-    headerRow->setSpacing(8);
-
-    auto *titleLabel = new QLabel(reportTitleText(report), block);
-    titleLabel->setObjectName(QStringLiteral("aiReportBlockTitle"));
-    titleLabel->setWordWrap(true);
-
-    auto *deleteButton = new QPushButton(QStringLiteral("×"), block);
-    deleteButton->setObjectName(QStringLiteral("deleteReportButton"));
-    deleteButton->setCursor(Qt::PointingHandCursor);
-    i18nSetToolTip(deleteButton, "report.delete_tooltip");
-    connect(deleteButton, &QPushButton::clicked, this, [this, reportId = report.reportId]() {
-        const auto answer = QMessageBox::question(
-            this,
-            i18n("report.delete_title"),
-            i18n("report.delete_body"),
-            QMessageBox::Yes | QMessageBox::No,
-            QMessageBox::No);
-        if (answer == QMessageBox::Yes) {
-            removeReport(reportId);
-        }
-    });
-
-    headerRow->addWidget(titleLabel, 1);
-    headerRow->addWidget(deleteButton, 0, Qt::AlignTop);
-    blockLayout->addLayout(headerRow);
-
-    auto *contentLabel = new QLabel(report.content, block);
-    contentLabel->setObjectName(QStringLiteral("aiReportBlockContent"));
-    contentLabel->setWordWrap(true);
-    blockLayout->addWidget(contentLabel);
-
-    if (report.isAutoGenerated) {
-        auto *autoLabel = new QLabel(block);
-        autoLabel->setObjectName(QStringLiteral("aiReportAutoTag"));
-        i18nSetText(autoLabel, "report.auto_generated");
-        blockLayout->addWidget(autoLabel);
-    }
-
-    m_reportsLayout->insertWidget(0, block);
+    return card;
 }
 
 void AIReportPage::rebuildReportBlocks()
@@ -414,8 +660,27 @@ void AIReportPage::rebuildReportBlocks()
         delete item;
     }
 
-    for (int i = m_reports.size() - 1; i >= 0; --i) {
-        addReportBlock(m_reports.at(i));
+    const bool showDaily = !m_dailyFilter || m_dailyFilter->isChecked();
+    const bool showWeekly = !m_weeklyFilter || m_weeklyFilter->isChecked();
+
+    int cardCount = 0;
+    for (const AIReport &report : m_reports) {
+        const bool isDaily = report.reportType == QStringLiteral("daily");
+        if ((isDaily && !showDaily) || (!isDaily && !showWeekly)) {
+            continue;
+        }
+        m_reportsLayout->insertWidget(m_reportsLayout->count() - 1,
+                                      createReportCard(report));
+        ++cardCount;
+    }
+
+    if (cardCount == 0) {
+        auto *hint = new QLabel(m_reportsContainer);
+        hint->setObjectName(QStringLiteral("aiReportEmptyHint"));
+        hint->setAlignment(Qt::AlignCenter);
+        i18nSetText(hint, (!showDaily && !showWeekly) ? "report.empty_select"
+                                                      : "report.empty");
+        m_reportsLayout->insertWidget(m_reportsLayout->count() - 1, hint);
     }
 }
 
@@ -430,14 +695,7 @@ void AIReportPage::removeReport(const QString &reportId)
         m_database->removeAIReport(reportId);
     }
 
-    for (int i = 0; i < m_reportsLayout->count() - 1; ++i) {
-        QWidget *widget = m_reportsLayout->itemAt(i)->widget();
-        if (widget && widget->property("reportId").toString() == reportId) {
-            m_reportsLayout->takeAt(i);
-            widget->deleteLater();
-            break;
-        }
-    }
+    rebuildReportBlocks();
 
     if (m_reports.isEmpty()) {
         m_exportButton->setEnabled(false);

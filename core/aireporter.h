@@ -27,6 +27,10 @@ public:
     void setApiKey(const QString &apiKey);
     void setApiEndpoint(const QString &endpoint);
     void setModel(const QString &model);
+    // 切换服务商：deepseek / openai，同时设置对应的接口地址、默认模型与输出上限。
+    void setProvider(const QString &providerId);
+    // 某个服务商保存 API Key 用的 QSettings 键。
+    static QString apiKeySettingsKey(const QString &providerId);
     // 设置 AI 报告的输出语言 空或中文时输出中文
     void setOutputLanguage(const QString &languageName);
 
@@ -63,6 +67,7 @@ private:
     QString m_apiKey;
     QString m_apiEndpoint;
     QString m_model;
+    int m_maxTokens = 131072;
     QString m_outputLanguage = QStringLiteral("简体中文");
     QNetworkReply *m_currentReply = nullptr;
 };

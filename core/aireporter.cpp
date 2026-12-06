@@ -159,9 +159,28 @@ QString defaultSystemPrompt()
 AIReporter::AIReporter(QObject *parent)
     : QObject(parent)
 {
-    m_apiEndpoint = QStringLiteral("https://api.deepseek.com/v1/chat/completions");
-    m_model = QStringLiteral("deepseek-flash");
+    setProvider(QStringLiteral("deepseek"));
     ensurePromptFile();
+}
+
+void AIReporter::setProvider(const QString &providerId)
+{
+    if (providerId == QStringLiteral("openai")) {
+        m_apiEndpoint = QStringLiteral("https://api.openai.com/v1/chat/completions");
+        m_model = QStringLiteral("gpt-4o-mini");
+        m_maxTokens = 16384;
+    } else {
+        m_apiEndpoint = QStringLiteral("https://api.deepseek.com/v1/chat/completions");
+        m_model = QStringLiteral("deepseek-flash");
+        m_maxTokens = 131072;
+    }
+}
+
+QString AIReporter::apiKeySettingsKey(const QString &providerId)
+{
+    return providerId == QStringLiteral("openai")
+               ? QStringLiteral("ai/openai_api_key")
+               : QStringLiteral("ai/deepseek_api_key");
 }
 
 void AIReporter::setApiKey(const QString &apiKey)
@@ -282,9 +301,9 @@ void AIReporter::generateReport(AIReportKind kind,
     requestBody[QStringLiteral("model")] = m_model;
     requestBody[QStringLiteral("messages")] = messages;
     requestBody[QStringLiteral("temperature")] = 0.7;
-    // deepseek-flash 是推理模型，reasoning_content 也计入 max_tokens；
+    // 推理模型（deepseek-flash）的 reasoning_content 也计入 max_tokens；
     // 预算太小会导致推理耗尽额度、content 为空（finish_reason=length）。
-    requestBody[QStringLiteral("max_tokens")] = 131072;
+    requestBody[QStringLiteral("max_tokens")] = m_maxTokens;
 
     // 发送 HTTP POST 请求到 AI
     QNetworkRequest request{QUrl(m_apiEndpoint)};
